@@ -22,6 +22,7 @@
   },
   "require-dev": {
     "ext-pcntl": "*",
+    "llm/skills": "^1.23",
     "php-di/php-di": "^7.0",
     "phpbench/phpbench": "^1.4",
     "phpstan/phpstan": "^2.0",
@@ -49,7 +50,8 @@
   },
   "config": {
     "allow-plugins": {
-      "dealerdirect/phpcodesniffer-composer-installer": true
+      "dealerdirect/phpcodesniffer-composer-installer": true,
+      "llm/skills": true
     },
     "sort-packages": true
   },
