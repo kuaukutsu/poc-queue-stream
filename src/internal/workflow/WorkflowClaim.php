@@ -71,13 +71,7 @@ final readonly class WorkflowClaim
          * @phpstan-ignore varTag.nativeType
          */
         static $fn = static function (RedisConsume $command, string $lastIdentity): iterable {
-            $batch = $command->autoclaim($lastIdentity);
-            if ($batch === []) {
-                return;
-            }
-
-            $src = $batch[1] ?? [];
-            foreach ($src as [$identity, $payload]) {
+            foreach ($command->autoclaim($lastIdentity)[1] ?? [] as [$identity, $payload]) {
                 $data = [];
                 foreach (array_chunk($payload, 2) as [$k, $v]) {
                     $data[$k] = $v;

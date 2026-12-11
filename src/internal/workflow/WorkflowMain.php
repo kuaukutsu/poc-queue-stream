@@ -71,13 +71,7 @@ final readonly class WorkflowMain
          * @phpstan-ignore varTag.nativeType
          */
         static $fn = static function (RedisConsume $command): iterable {
-            $batch = $command->read();
-            if ($batch === []) {
-                return;
-            }
-
-            $src = $batch[0][1] ?? [];
-            foreach ($src as [$identity, $payload]) {
+            foreach ($command->read()[0][1] ?? [] as [$identity, $payload]) {
                 $data = [];
                 foreach (array_chunk($payload, 2) as [$k, $v]) {
                     $data[$k] = $v;

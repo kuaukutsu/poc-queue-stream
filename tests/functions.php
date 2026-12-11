@@ -9,7 +9,7 @@ function argument(string $name, string | int | null $default = null): string | i
     global $argv;
 
     foreach ($argv as $item) {
-        if (is_string($item) && str_starts_with($item, '--')) {
+        if (str_starts_with($item, '--')) {
             [$key, $value] = explode('=', ltrim($item, '-'));
             if ($key === $name) {
                 return $value;

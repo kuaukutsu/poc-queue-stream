@@ -22,3 +22,8 @@ rector: ## rector
 	$(DOCKER_RUN) \
 		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
 		./vendor/bin/rector
+
+review: # review: code snifferphp + psalm + phpstan
+	- make phpcs
+	- make psalm
+	- make phpstan
