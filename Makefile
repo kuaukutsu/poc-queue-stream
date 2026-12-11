@@ -59,7 +59,7 @@ publisher: ## publisher --schema=high
 	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /tests/simulation cli \
 		php publisher.php --schema=high
 
-consumer: ## consumer --schema=test
+consumer: ## consumer --schema=high
 	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /tests/simulation cli \
 		php worker.php --schema=high
 

@@ -44,25 +44,23 @@ final readonly class WorkflowClaim
             }
         };
 
-        $lastIdentity = '0-0';
-        while (true) {
-            $batch = $ctx->awaitOperation(fn() => $this->stream->autoclaim($lastIdentity));
-            if ($batch === null) {
+        $cursor = '0-0';
+        do {
+            $batch = $ctx->awaitOperation(fn() => $this->stream->autoclaim($cursor));
+            if (!isset($batch[0])) {
                 return;
             }
 
+            $cursor = $batch[0];
             $list = [];
             foreach ($batch[1] ?? [] as [$identity, $payload]) {
                 $list[] = async($workflow(...), $ctx, $identity, Payload::fromPayload($payload), $action, $catch);
-                $lastIdentity = $identity;
             }
 
-            if ($list === []) {
-                break;
+            if ($list !== []) {
+                $ctx->awaitFutures($list);
+                $ctx->sendAck();
             }
-
-            $ctx->awaitFutures($list);
-            $ctx->sendAck();
-        }
+        } while ($cursor !== '0-0');
     }
 }
