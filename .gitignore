@@ -1,6 +1,7 @@
 # phpstorm project files
 .idea
 .zed
+.agents/skills
 
 # Mac DS_Store Files
 .DS_Store
