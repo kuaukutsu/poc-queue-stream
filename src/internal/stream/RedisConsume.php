@@ -88,7 +88,7 @@ final readonly class RedisConsume
     }
 
     /**
-     * @return array{}|array<array{0: non-empty-string, 1: ?list<array{0: non-empty-string, 1: string[]}>}>
+     * @return list<array{0: non-empty-string, 1: ?list<array{0: non-empty-string, 1: list<string>}>}>
      * @see https://redis.io/docs/latest/commands/xreadgroup/
      */
     public function read(): array
@@ -109,7 +109,7 @@ final readonly class RedisConsume
 
         if (is_array($result)) {
             /**
-             * @var array<array{0: non-empty-string, 1: ?list<array{0: non-empty-string, 1: string[]}>}>
+             * @var list<array{0: non-empty-string, 1: ?list<array{0: non-empty-string, 1: list<string>}>}>
              */
             return $result;
         }
@@ -118,7 +118,7 @@ final readonly class RedisConsume
     }
 
     /**
-     * @return array{}|array{0: non-empty-string, 1: ?list<array{0: non-empty-string, 1: string[]}>}
+     * @return array{}|array{0: non-empty-string, 1: ?list<array{0: non-empty-string, 1: list<string>}>}
      * @see https://redis.io/docs/latest/commands/xautoclaim/
      */
     public function autoclaim(string $start = '0-0'): array
@@ -136,7 +136,7 @@ final readonly class RedisConsume
 
         if (is_array($result)) {
             /**
-             * @var array{0: non-empty-string, 1: ?list<array{0: non-empty-string, 1: string[]}>}
+             * @var array{0: non-empty-string, 1: ?list<array{0: non-empty-string, 1: list<string>}>}
              */
             return $result;
         }

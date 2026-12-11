@@ -29,7 +29,7 @@ help: ## Display this help screen
 -include .claude/Makefile
 -include .codex/Makefile
 
-## App
+## Serve
 
 up: ## Run server
 	$(DOCKER_COMPOSE) --profile serve up -d
@@ -37,29 +37,33 @@ up: ## Run server
 stop: ## Stop server
 	$(DOCKER_COMPOSE) --profile serve stop
 
-restart:
+restart: ## Restart server
 	$(DOCKER_COMPOSE) --profile serve restart
 
-down: stop
+down: stop ## Down server
 	$(DOCKER_COMPOSE) down --remove-orphans
 
-build:
+build: ## Build cli, redis, valkey
 	- $(DOCKER_COMPOSE) build cli
 	- $(DOCKER_COMPOSE) build redis
 	- $(DOCKER_COMPOSE) build valkey
 
 remove: down _image_remove _container_remove _volume_remove
 
-app:
-	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /tests/simulation cli sh
+## Application
 
-publisher:
+app: ## shell
+	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /tests/simulation cli
+
+publisher: ## publisher --schema=high
 	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /tests/simulation cli \
 		php publisher.php --schema=high
 
-consumer:
+consumer: ## consumer --schema=test
 	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /tests/simulation cli \
 		php worker.php --schema=high
+
+## Benchmark
 
 bench: ## bench
 	$(DOCKER_COMPOSE) run --rm -u $(USER) -w / \
@@ -75,6 +79,8 @@ bench-valkey: ## bench
 	$(DOCKER_COMPOSE) run --rm -u $(USER) -w / \
 		-e XDEBUG_MODE=off \
 		cli ./vendor/bin/phpbench run ./benchmark --report=aggregate --group=valkey --config=/benchmark/phpbench.json
+
+## private
 
 _image_remove:
 	docker image rm -f \

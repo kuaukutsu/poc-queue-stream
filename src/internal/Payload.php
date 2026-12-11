@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace kuaukutsu\poc\queue\stream\internal;
 
 use kuaukutsu\queue\core\QueueTask;
-use kuaukutsu\queue\core\TaskInterface;
 
 /**
  * @psalm-internal kuaukutsu\poc\queue\stream
@@ -14,7 +13,7 @@ final readonly class Payload
 {
     /**
      * @param non-empty-string $uuid
-     * @param class-string<TaskInterface> $target
+     * @param non-empty-string $target
      */
     private function __construct(
         public string $uuid,
@@ -30,19 +29,35 @@ final readonly class Payload
         );
     }
 
+    /**
+     * @param list<string> $payload Flat Redis stream entry with alternating field names and values.
+     */
     public static function fromPayload(array $payload): self
     {
-        /**
-         * @psalm-suppress MixedArgument
-         */
-        return new self(
-            uuid: $payload['uuid'] ?? 'unknown',
-            target: $payload['target'] ?? 'unknown',
-        );
+        $uuid = 'unknown';
+        $target = 'unknown';
+        foreach (array_chunk($payload, 2) as $pair) {
+            if (!isset($pair[1])) {
+                continue;
+            }
+
+            [$field, $value] = $pair;
+
+            /**
+             * @var non-empty-string $value
+             */
+            match ($field) {
+                'uuid' => $uuid = $value,
+                'target' => $target = $value,
+                default => null,
+            };
+        }
+
+        return new self(uuid: $uuid, target: $target);
     }
 
     /**
-     * @return array{"uuid": non-empty-string, "target": class-string<TaskInterface>}
+     * @return array{"uuid": non-empty-string, "target": non-empty-string}
      */
     public function toArray(): array
     {
