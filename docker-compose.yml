@@ -29,6 +29,7 @@ services:
       args:
         UID: ${USER:-1} # ID:1 daemon, support: linux, mac
         WORKDIR: "/src"
+    command: ["sh"]
     env_file:
       - .docker/base.env
     volumes: *service-volume

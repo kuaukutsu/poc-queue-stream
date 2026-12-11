@@ -134,6 +134,17 @@ final class Context
 
     /**
      * @template T
+     * @param Closure(): T $operation
+     * @return ?T
+     */
+    public function awaitOperation(Closure $operation): mixed
+    {
+        // Queue the operation while preserving its result type for static analysis.
+        return $this->awaitFuture(Future::complete()->map($operation));
+    }
+
+    /**
+     * @template T
      * @param list<Future<T>> $futures
      * @noinspection PhpRedundantCatchClauseInspection
      */

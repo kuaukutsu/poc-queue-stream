@@ -44,46 +44,23 @@ final readonly class WorkflowClaim
             }
         };
 
-        $lastIdentity = '0-0';
-        while (true) {
+        $cursor = '0-0';
+        do {
+            $batch = $ctx->awaitOperation(fn() => $this->stream->autoclaim($cursor));
+            if (!isset($batch[0])) {
+                return;
+            }
+
+            $cursor = $batch[0];
             $list = [];
-            foreach ($this->autoclaim($ctx, $this->stream, $lastIdentity) as $identity => $payload) {
-                $list[] = async($workflow(...), $ctx, $identity, $payload, $action, $catch);
-                $lastIdentity = $identity;
+            foreach ($batch[1] ?? [] as [$identity, $payload]) {
+                $list[] = async($workflow(...), $ctx, $identity, Payload::fromPayload($payload), $action, $catch);
             }
 
-            if ($list === []) {
-                break;
+            if ($list !== []) {
+                $ctx->awaitFutures($list);
+                $ctx->sendAck();
             }
-
-            $ctx->awaitFutures($list);
-            $ctx->sendAck();
-        }
-    }
-
-    /**
-     * @return iterable<non-empty-string, Payload>
-     */
-    private function autoclaim(Context $ctx, RedisConsume $command, string $lastIdentity): iterable
-    {
-        /**
-         * @psalm-var Closure(RedisConsume, string): iterable<non-empty-string, Payload> $fn
-         * @phpstan-ignore varTag.nativeType
-         */
-        static $fn = static function (RedisConsume $command, string $lastIdentity): iterable {
-            foreach ($command->autoclaim($lastIdentity)[1] ?? [] as [$identity, $payload]) {
-                $data = [];
-                foreach (array_chunk($payload, 2) as [$k, $v]) {
-                    $data[$k] = $v;
-                }
-
-                yield $identity => Payload::fromPayload($data);
-            }
-        };
-
-        /**
-         * @var iterable<non-empty-string, Payload>
-         */
-        return $ctx->awaitFuture(async($fn(...), $command, $lastIdentity)) ?? [];
+        } while ($cursor !== '0-0');
     }
 }

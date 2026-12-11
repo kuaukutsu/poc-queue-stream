@@ -44,11 +44,15 @@ final readonly class WorkflowMain
 
         $lastAction = time();
 
-        /** @phpstan-ignore while.alwaysTrue */
         while (true) {
+            $batch = $ctx->awaitOperation($this->stream->read(...));
+            if ($batch === null) {
+                return;
+            }
+
             $list = [];
-            foreach ($this->read($ctx, $this->stream) as $identity => $payload) {
-                $list[] = async($workflow(...), $ctx, $identity, $payload, $action, $catch);
+            foreach ($batch[0][1] ?? [] as [$identity, $payload]) {
+                $list[] = async($workflow(...), $ctx, $identity, Payload::fromPayload($payload), $action, $catch);
             }
 
             if ($list === []) {
@@ -59,32 +63,6 @@ final readonly class WorkflowMain
             $ctx->awaitFutures($list);
             $ctx->sendAck();
         }
-    }
-
-    /**
-     * @return iterable<non-empty-string, Payload>
-     */
-    private function read(Context $ctx, RedisConsume $command): iterable
-    {
-        /**
-         * @psalm-var Closure(RedisConsume):iterable<non-empty-string, Payload> $fn
-         * @phpstan-ignore varTag.nativeType
-         */
-        static $fn = static function (RedisConsume $command): iterable {
-            foreach ($command->read()[0][1] ?? [] as [$identity, $payload]) {
-                $data = [];
-                foreach (array_chunk($payload, 2) as [$k, $v]) {
-                    $data[$k] = $v;
-                }
-
-                yield $identity => Payload::fromPayload($data);
-            }
-        };
-
-        /**
-         * @var iterable<non-empty-string, Payload>
-         */
-        return $ctx->awaitFuture(async($fn(...), $command)) ?? [];
     }
 
     private function autoclaim(Context $ctx, WorkflowClaim $claim, WorkflowCatch $catch, int &$lastAction): void
