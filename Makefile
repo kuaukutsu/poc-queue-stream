@@ -1,6 +1,10 @@
 PHP_VERSION ?= 8.3
+PROJECT_NAME ?= poc-queue-stream
 VERSION ?= $$(git rev-parse --verify HEAD)
-USER = $$(id -u)
+USER = $(shell id -u)
+ARGS = $(filter-out $@,$(MAKECMDGOALS))
+DOCKER_RUN = docker run --init -it --rm -u ${USER} -v "$$(pwd):/app" -w /app
+DOCKER_COMPOSE = USER=$(USER) docker compose -f ./docker-compose.yml
 
 # https://marmelab.com/blog/2016/02/29/auto-documented-makefile.html
 .PHONY: help
@@ -9,99 +13,66 @@ USER = $$(id -u)
 help: ## Display this help screen
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
 
-composer: ## composer install
-	docker run --init -it --rm -u ${USER} -v "$$(pwd):/app" -w /app \
-		composer:latest \
-		composer install --optimize-autoloader --ignore-platform-reqs
+# Спец-правило, чтобы Makefile не ругался на неизвестные команды (аргументы)
+%:
+	@:
 
-composer-up: ## composer update
-	docker run --init -it --rm -u ${USER} -v "$$(pwd):/app" -w /app \
-		composer:latest \
-		composer update --no-cache --ignore-platform-reqs
+## PHP
 
-composer-dump: ## composer dump-autoload
-	docker run --init -it --rm -u ${USER} -v "$$(pwd):/app" -w /app \
-		composer:latest \
-		composer dump-autoload
+-include .docker/php/asdf.mk
+-include .docker/php/composer.mk
+-include .docker/php/review.mk
 
-check:
-	docker run --init -it --rm -u ${USER} -v "$$(pwd):/app" -w /app \
-		composer:latest \
-		composer check
+## AI
 
-fix:
-	- make phpcbf
-	- make rector
-
-psalm: ## psalm
-	docker run --init -it --rm -u ${USER} -v "$$(pwd):/app" -w /app \
-		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
-		./vendor/bin/psalm --php-version=${PHP_VERSION} --no-cache
-
-phpstan: ## phpstan
-	docker run --init -it --rm -u ${USER} -v "$$(pwd):/app" -w /app \
-		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
-		./vendor/bin/phpstan analyse -c phpstan.neon
-
-phpcs: ## php code snifferphp: detect violations of a defined coding standard
-	docker run --init -it --rm -u ${USER} -v "$$(pwd):/app" -w /app \
-		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
-		./vendor/bin/phpcs
-
-phpcbf: ## php code sniffer: automatically correct
-	docker run --init -it --rm -u ${USER} -v "$$(pwd):/app" -w /app \
-		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
-		./vendor/bin/phpcbf
-
-rector: ## rector
-	docker run --init -it --rm -u ${USER} -v "$$(pwd):/app" -w /app \
-		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
-		./vendor/bin/rector
+-include .agents/agent.mk
+-include .claude/Makefile
+-include .codex/Makefile
 
 ## App
 
 up: ## Run server
-	USER=$(USER) docker compose -f ./docker-compose.yml --profile serve up -d --remove-orphans
+	$(DOCKER_COMPOSE) --profile serve up -d
 
 stop: ## Stop server
-	docker compose -f ./docker-compose.yml --profile serve stop
+	$(DOCKER_COMPOSE) --profile serve stop
 
 restart:
-	USER=$(USER) docker compose -f ./docker-compose.yml --profile serve restart
+	$(DOCKER_COMPOSE) --profile serve restart
 
 down: stop
-	docker compose -f ./docker-compose.yml down --remove-orphans
+	$(DOCKER_COMPOSE) down --remove-orphans
 
 build:
-	- USER=$(USER) docker compose -f ./docker-compose.yml build cli
-	- USER=$(USER) docker compose -f ./docker-compose.yml build redis
-	- USER=$(USER) docker compose -f ./docker-compose.yml build valkey
+	- $(DOCKER_COMPOSE) build cli
+	- $(DOCKER_COMPOSE) build redis
+	- $(DOCKER_COMPOSE) build valkey
 
 remove: down _image_remove _container_remove _volume_remove
 
 app:
-	USER=$(USER) docker compose -f ./docker-compose.yml run --rm -u $(USER) -w /tests/simulation cli sh
+	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /tests/simulation cli sh
 
 publisher:
-	USER=$(USER) docker compose -f ./docker-compose.yml run --rm -u $(USER) -w /tests/simulation cli \
+	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /tests/simulation cli \
 		php publisher.php --schema=high
 
 consumer:
-	USER=$(USER) docker compose -f ./docker-compose.yml run --rm -u $(USER) -w /tests/simulation cli \
+	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /tests/simulation cli \
 		php worker.php --schema=high
 
 bench: ## bench
-	USER=$(USER) docker compose -f ./docker-compose.yml run --rm -u $(USER) -w / \
+	$(DOCKER_COMPOSE) run --rm -u $(USER) -w / \
 		-e XDEBUG_MODE=off \
 		cli ./vendor/bin/phpbench run ./benchmark --report=aggregate --config=/benchmark/phpbench.json
 
 bench-redis: ## bench
-	USER=$(USER) docker compose -f ./docker-compose.yml run --rm -u $(USER) -w / \
+	$(DOCKER_COMPOSE) run --rm -u $(USER) -w / \
 		-e XDEBUG_MODE=off \
 		cli ./vendor/bin/phpbench run ./benchmark --report=aggregate --group=redis --config=/benchmark/phpbench.json
 
 bench-valkey: ## bench
-	USER=$(USER) docker compose -f ./docker-compose.yml run --rm -u $(USER) -w / \
+	$(DOCKER_COMPOSE) run --rm -u $(USER) -w / \
 		-e XDEBUG_MODE=off \
 		cli ./vendor/bin/phpbench run ./benchmark --report=aggregate --group=valkey --config=/benchmark/phpbench.json
 
