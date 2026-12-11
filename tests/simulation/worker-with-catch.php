@@ -15,7 +15,7 @@ use kuaukutsu\poc\queue\stream\Builder;
 use function Amp\trapSignal;
 use function kuaukutsu\poc\queue\stream\tests\argument;
 
-require dirname(__DIR__) . '/bootstrap.php';
+require __DIR__ . '/../bootstrap.php';
 
 $schema = QueueSchemaStub::from((string)argument('schema', 'low'));
 echo 'consumer run: ' . $schema->getRoutingKey() . PHP_EOL;

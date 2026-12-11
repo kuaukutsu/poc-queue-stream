@@ -15,7 +15,7 @@ use kuaukutsu\queue\core\QueueTask;
 
 use function kuaukutsu\poc\queue\stream\tests\argument;
 
-require dirname(__DIR__) . '/bootstrap.php';
+require __DIR__ . '/../bootstrap.php';
 
 $schema = QueueSchemaStub::from((string)argument('schema', 'low'));
 echo 'publisher run: ' . $schema->getRoutingKey() . PHP_EOL;
