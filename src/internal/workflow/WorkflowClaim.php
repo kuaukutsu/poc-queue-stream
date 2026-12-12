@@ -26,7 +26,7 @@ final readonly class WorkflowClaim
 
     public function __invoke(Context $ctx, WorkflowCatch $catch): void
     {
-        static $action = $this->action->run(...);
+        $action = $this->action->run(...);
 
         /**
          * @psalm-var Closure(Context, string, Payload, callable, callable): void $workflow
@@ -39,7 +39,7 @@ final readonly class WorkflowClaim
             callable $catch,
         ): void {
             /** @var non-empty-string $identity */
-            if ($action($ctx, $identity, $payload, $catch(...))) {
+            if ($action($ctx, $identity, $payload, $catch(...), true)) {
                 $ctx->setAck($identity, $payload->uuid);
             }
         };

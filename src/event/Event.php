@@ -21,4 +21,8 @@ enum Event: string
     case CallbackDone = 'callback done';
 
     case RuntimeException = 'runtime exception';
+
+    case MessageAttemptStarted = 'message attempt started';
+
+    case MessageAttemptFinished = 'message attempt finished';
 }

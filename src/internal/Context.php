@@ -46,6 +46,7 @@ final class Context
         private readonly RedisConsume $streamGroup,
         private readonly RedisString $string,
         private readonly EventDispatcher $eventDispatcher,
+        public readonly string $groupName,
         private readonly ?Cancellation $cancellation = null,
     ) {
     }

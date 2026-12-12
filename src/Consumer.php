@@ -56,6 +56,7 @@ final class Consumer implements ConsumerInterface
             $stream,
             $string,
             $this->eventDispatcher,
+            $this->options->groupName,
             new TimeoutCancellation(1800),
         );
 

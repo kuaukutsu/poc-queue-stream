@@ -10,6 +10,10 @@ use Amp\CancelledException;
 use Amp\TimeoutCancellation;
 use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\QueueMessage;
+use kuaukutsu\poc\queue\stream\event\AttemptOutcome;
+use kuaukutsu\poc\queue\stream\event\Event;
+use kuaukutsu\poc\queue\stream\event\MessageAttemptFinishedEvent;
+use kuaukutsu\poc\queue\stream\event\MessageAttemptStartedEvent;
 use kuaukutsu\poc\queue\stream\exception\WorkflowException;
 use kuaukutsu\poc\queue\stream\internal\Context;
 use kuaukutsu\poc\queue\stream\internal\Payload;
@@ -35,87 +39,92 @@ final readonly class TaskHandler
     /**
      * @param non-empty-string $identity
      * @param Closure(Context, non-empty-string, Payload, Throwable):void $catchHandle
-     * @return bool TRUE отправить ACK; FALSE не отправлять ACK
+     * @return bool Whether the workflow should acknowledge the entry.
+     * @throws Throwable If loading the stored payload fails.
      */
-    public function run(Context $context, string $identity, Payload $payload, Closure $catchHandle): bool
+    public function run(
+        Context $context,
+        string $identity,
+        Payload $payload,
+        Closure $catchHandle,
+        bool $reclaimed,
+    ): bool {
+        $nowSeconds = microtime(true);
+        $startedAt = (float) hrtime(true);
+        $routingKey = $context->schema->getRoutingKey();
+        $context->trigger(
+            Event::MessageAttemptStarted,
+            new MessageAttemptStartedEvent($routingKey, $context->groupName),
+        );
+
+        $outcome = AttemptOutcome::Error;
+        $attempt = null;
+        $failure = null;
+
+        try {
+            $message = $context->getData($payload->uuid);
+            if ($message === null || $message === '') {
+                $outcome = AttemptOutcome::InvalidPayload;
+                $failure = new WorkflowException("[$payload->uuid] The payload message must not be empty.");
+            } else {
+                try {
+                    $queueMessage = QueueMessage::makeFromMessage($message);
+                } catch (Throwable $failure) {
+                    $outcome = AttemptOutcome::InvalidPayload;
+                }
+            }
+
+            if (isset($queueMessage)) {
+                $attempt = $queueMessage->context->attempt;
+                $cancellation = null;
+                if ($queueMessage->context->timeout > 0) {
+                    $cancellation = new TimeoutCancellation($queueMessage->context->timeout);
+                }
+
+                try {
+                    async($this->handler->handle(...), $queueMessage)->await($cancellation);
+                    $outcome = AttemptOutcome::Returned;
+                } catch (Throwable $failure) {
+                    $outcome = $failure instanceof CancelledException ? AttemptOutcome::Timeout : AttemptOutcome::Error;
+                }
+            }
+        } finally {
+            $durationSeconds = ((float) hrtime(true) - $startedAt) / 1e9;
+            $context->trigger(
+                Event::MessageAttemptFinished,
+                new MessageAttemptFinishedEvent(
+                    $routingKey,
+                    $context->groupName,
+                    $outcome,
+                    $durationSeconds,
+                    $reclaimed ? null : $this->queueWaitSeconds($identity, $nowSeconds),
+                    $attempt,
+                ),
+            );
+        }
+
+        if ($failure === null || $this->tryCatch($message, $failure)) {
+            return true;
+        }
+
+        if ($outcome === AttemptOutcome::InvalidPayload && $message !== null && $message !== '') {
+            $failure = new WorkflowException("[$payload->uuid] The payload message is corrupted.", $failure);
+        }
+
+        $this->handleCatch($catchHandle, $context, $identity, $payload, $failure);
+
+        return $outcome !== AttemptOutcome::Error;
+    }
+
+    private function queueWaitSeconds(string $identity, float $nowSeconds): ?float
     {
-        $message = $context->getData($payload->uuid);
-        if ($message === null || $message === '') {
-            $exception = new WorkflowException("[$payload->uuid] The payload message must not be empty.");
-            if ($this->tryCatch($message, $exception)) {
-                return true;
-            }
-
-            $this->handleCatch(
-                $catchHandle,
-                $context,
-                $identity,
-                $payload,
-                $exception,
-            );
-
-            return true;
+        if (preg_match('/\A([0-9]+)-[0-9]+\z/', $identity, $parts) !== 1) {
+            return null;
         }
 
-        try {
-            $queueMessage = QueueMessage::makeFromMessage($message);
-        } catch (Throwable $exception) {
-            if ($this->tryCatch($message, $exception)) {
-                return true;
-            }
+        $seconds = $nowSeconds - (float) $parts[1] / 1000.0;
 
-            $this->handleCatch(
-                $catchHandle,
-                $context,
-                $identity,
-                $payload,
-                new WorkflowException("[$payload->uuid] The payload message is corrupted.", $exception),
-            );
-
-            return true;
-        }
-
-        $cancellation = null;
-        if ($queueMessage->context->timeout > 0) {
-            $cancellation = new TimeoutCancellation($queueMessage->context->timeout);
-        }
-
-        try {
-            async(
-                $this->handler->handle(...),
-                $queueMessage,
-            )->await($cancellation);
-        } /** @noinspection PhpRedundantCatchClauseInspection */ catch (CancelledException $exception) {
-            if ($this->tryCatch($message, $exception)) {
-                return true;
-            }
-
-            $this->handleCatch(
-                $catchHandle,
-                $context,
-                $identity,
-                $payload,
-                $exception,
-            );
-
-            return true;
-        } catch (Throwable $exception) {
-            if ($this->tryCatch($message, $exception)) {
-                return true;
-            }
-
-            $this->handleCatch(
-                $catchHandle,
-                $context,
-                $identity,
-                $payload,
-                $exception,
-            );
-
-            return false;
-        }
-
-        return true;
+        return $seconds >= 0 ? $seconds : null;
     }
 
     private function tryCatch(?string $message, Throwable $throwable): bool
