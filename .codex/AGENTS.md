@@ -6,6 +6,11 @@
 - Start with `src/Builder.php`, `src/Publisher.php`, and `src/Consumer.php` for the library entry points. Stream operations and consumer workflows live in `src/internal/`.
 - Consult the push and consume sections of `README.md` when changing payload storage, acknowledgements, retries, or dead-letter handling.
 
+## Documentation
+
+- Keep feature specs and implementation plans local under `.codex/`. Use `.codex/superpowers/specs/` and `.codex/superpowers/plans/` for Superpowers documents. These are working documents for implementation. After release, the code is the source of truth for feature behavior.
+- Record lasting decisions and principles in ADRs, PDRs, or DDRs. Store these records in the tracked `docs/` directory.
+
 ## Development and Verification
 
 - Install development dependencies with `composer install`. Run `composer check` for PHP_CodeSniffer, Psalm, and PHPStan. CI runs those checks on PHP 8.3 and 8.4.
