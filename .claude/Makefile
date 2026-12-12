@@ -10,7 +10,7 @@ claude: _claude_volume_create agent-vpn-check ## claude
 	  --build-arg UID=$(USER) \
 	  --build-arg PHP_VERSION=$(PHP_VERSION) \
 	  --build-arg WORKDIR=/app \
-	  --target cli \
+	  --target agent \
 	  -t "$(CLAUDE_IMAGE)" .claude
 	@rc=0; \
 	docker run --init --rm -it \
