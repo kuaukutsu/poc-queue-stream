@@ -5,24 +5,25 @@ CODEX_NAME ?= codex_$(PROJECT_NAME)
 
 ##@ CODEX
 
-codex: _codex_volume_create agent-vpn-check ## codex
-	docker build \
+codex: _codex_volume_create agent-vpn-check agent_secrets ## codex
+	@docker build \
 	  --build-arg UID=$(USER) \
 	  --build-arg PHP_VERSION=$(PHP_VERSION) \
 	  --build-arg WORKDIR=/app \
 	  --target agent \
-	  -t "$(CODEX_IMAGE)" .codex
-	@rc=0; \
+	  -t "$(CODEX_IMAGE)" .codex; \
+	rc=0; \
 	docker run --init --rm -it \
 	  -u "$(USER)" \
 	  --network "container:$(AGENT_VPN_CONTAINER)" \
 	  --mount "type=bind,src=$(AGENT_VPN_RESOLVE_CONF),dst=/etc/resolv.conf,readonly" \
 	  --name $(CODEX_NAME) \
-	  $(if $(wildcard .codex/local.env),--env-file .codex/local.env) \
+	  -v "$(AGENT_SECRETS_DIR):/run/secrets:ro" \
 	  -v "$(CODEX_NAME)_data:/home/developer" \
 	  -v "$$(pwd):/app" \
 	  -w /app \
 	  "$(CODEX_IMAGE)" || rc=$$?; \
+	rm -rf "$(AGENT_SECRETS_DIR)"; \
 	docker image rm -f "$(CODEX_IMAGE)" >/dev/null 2>&1 || true; \
 	exit $$rc
 

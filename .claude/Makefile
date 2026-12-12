@@ -5,24 +5,25 @@ CLAUDE_NAME ?= claude-$(PROJECT_NAME)
 
 ##@ CLAUDE
 
-claude: _claude_volume_create agent-vpn-check ## claude
-	docker build \
+claude: _claude_volume_create agent-vpn-check agent_secrets ## claude
+	@docker build \
 	  --build-arg UID=$(USER) \
 	  --build-arg PHP_VERSION=$(PHP_VERSION) \
 	  --build-arg WORKDIR=/app \
 	  --target agent \
-	  -t "$(CLAUDE_IMAGE)" .claude
-	@rc=0; \
+	  -t "$(CLAUDE_IMAGE)" .claude; \
+	rc=0; \
 	docker run --init --rm -it \
 	  -u "$(USER)" \
 	  --network "container:$(AGENT_VPN_CONTAINER)" \
 	  --mount "type=bind,src=$(AGENT_VPN_RESOLVE_CONF),dst=/etc/resolv.conf,readonly" \
 	  --name $(CLAUDE_NAME) \
-	  $(if $(wildcard .claude/local.env),--env-file .claude/local.env) \
+	  -v "$(AGENT_SECRETS_DIR):/run/secrets:ro" \
 	  -v "$(CLAUDE_NAME)_data:/home/developer" \
 	  -v "$$(pwd):/app" \
 	  -w /app \
 	  "$(CLAUDE_IMAGE)" || rc=$$?; \
+	rm -rf "$(AGENT_SECRETS_DIR)"; \
 	docker image rm -f "$(CLAUDE_IMAGE)" >/dev/null 2>&1 || true; \
 	exit $$rc
 
