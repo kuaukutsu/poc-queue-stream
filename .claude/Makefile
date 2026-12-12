@@ -1,7 +1,9 @@
-.PHONY: claude aherdr claude_backup claude_restore
+.PHONY: claude claude_backup claude_restore
 
 CLAUDE_IMAGE ?= claude-cli:$(AGENT_PROJECT_ID)
-CLAUDE_NAME ?= claude_$(PROJECT_NAME)
+CLAUDE_NAME ?= claude-$(PROJECT_NAME)
+
+##@ CLAUDE
 
 claude: _claude_volume_create agent-vpn-check ## claude
 	docker build \
@@ -23,13 +25,6 @@ claude: _claude_volume_create agent-vpn-check ## claude
 	  "$(CLAUDE_IMAGE)" || rc=$$?; \
 	docker image rm -f "$(CLAUDE_IMAGE)" >/dev/null 2>&1 || true; \
 	exit $$rc
-
-aherdr: ## herdr agent=claude
-	HERDR_AGENT=claude docker exec -it \
-      -u $(USER) \
-      -w /app \
-      $(CLAUDE_NAME) \
-      claude
 
 claude_backup:
 	mkdir -p .claude/backup
