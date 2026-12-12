@@ -44,7 +44,7 @@ You run inside a Linux Docker container. The `hc` CLI in this container talks to
 
 ### PHP templates
 
-Check `hc templates` before delegation. Each local `~/.config/herdr-core/templates/<role>.md` uses YAML frontmatter with `name`, `description`, and `command: codex --no-daemon`. Copy the name, description and body (`developer_instructions`) from the installed PHP plugin's `codex/agents/<role>.toml` when creating or refreshing a template. The body supplies the role instructions in the first message. Assign work directly to the worker and prohibit recursive delegation.
+Check `hc templates` before delegation. Each local `~/.config/herdr-core/templates/<role>.md` uses YAML frontmatter with `name`, `description`, and `command: codex --no-daemon -c check_for_update_on_startup=false`. The flag prevents the container's Codex from attempting a global npm update during startup. Copy the name, description and body (`developer_instructions`) from the installed PHP plugin's `codex/agents/<role>.toml` when creating or refreshing a template. The body supplies the role instructions in the first message. Assign work directly to the worker and prohibit recursive delegation.
 
 | Template | Scope |
 |---|---|
