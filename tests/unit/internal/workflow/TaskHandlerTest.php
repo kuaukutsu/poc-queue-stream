@@ -36,6 +36,7 @@ use kuaukutsu\queue\core\QueueContext;
 use kuaukutsu\queue\core\QueueMessage;
 use kuaukutsu\queue\core\QueueTask;
 use Override;
+use ReflectionMethod;
 use Revolt\EventLoop;
 use RuntimeException;
 use Testo\Assert;
@@ -405,6 +406,17 @@ final class TaskHandlerTest
             null,
             true,
         ];
+    }
+
+    public function reportsZeroWaitAtTheEntryTimestamp(): void
+    {
+        $handler = new TaskHandler(self::handler(static function (): void {
+        }), null);
+        $method = new ReflectionMethod(TaskHandler::class, 'queueWaitSeconds');
+
+        $wait = $method->invoke($handler, '1234-9', 1.234);
+
+        Assert::same($wait, 0.0);
     }
 
     #[DataSet([-2000, false], 'fresh ID from two seconds ago')]

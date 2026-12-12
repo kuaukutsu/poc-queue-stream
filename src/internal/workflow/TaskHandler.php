@@ -97,7 +97,7 @@ final readonly class TaskHandler
                     $context->groupName,
                     $outcome,
                     $durationSeconds,
-                    $reclaimed ? null : AttemptTiming::queueWaitSeconds($identity, $nowSeconds),
+                    $reclaimed ? null : $this->queueWaitSeconds($identity, $nowSeconds),
                     $attempt,
                 ),
             );
@@ -114,6 +114,18 @@ final readonly class TaskHandler
         $this->handleCatch($catchHandle, $context, $identity, $payload, $failure);
 
         return $outcome !== AttemptOutcome::Error;
+    }
+
+    private function queueWaitSeconds(string $identity, float $nowSeconds): ?float
+    {
+        preg_match('/\A(?<milliseconds>[0-9]+)-[0-9]+\z/', $identity, $parts);
+        if (!isset($parts['milliseconds'])) {
+            return null;
+        }
+
+        $seconds = $nowSeconds - floatval($parts['milliseconds']) / 1000.0;
+
+        return $seconds >= 0 ? $seconds : null;
     }
 
     private function tryCatch(?string $message, Throwable $throwable): bool
