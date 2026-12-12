@@ -10,6 +10,7 @@ use Amp\Redis\RedisClient;
 use Closure;
 use InvalidArgumentException;
 use kuaukutsu\poc\queue\stream\event\AttemptOutcome;
+use kuaukutsu\poc\queue\stream\event\CallbackEvent;
 use kuaukutsu\poc\queue\stream\event\Event;
 use kuaukutsu\poc\queue\stream\event\EventDispatcher;
 use kuaukutsu\poc\queue\stream\event\MessageAttemptFinishedEvent;
@@ -45,6 +46,7 @@ use Testo\Test;
 use Throwable;
 
 use function Amp\async;
+use function Amp\delay;
 
 #[Test]
 #[Covers(TaskHandler::class)]
@@ -170,6 +172,77 @@ final class TaskHandlerTest
         }
 
         Assert::same($levels, [0, 1, 2, 1, 0]);
+    }
+
+    public function measuresElapsedAttemptTime(): void
+    {
+        $task = new QueueTask(QueueHandlerStub::class);
+        $payload = Payload::fromTask($task);
+        $data = QueueMessage::makeMessage($task, QueueContext::make(QueueSchemaStub::high));
+        $subscriber = $this->attemptSubscriber();
+        $context = $this->context(new ScriptedRedisLink([$data]), $subscriber);
+        /** @var DeferredFuture<float> $handlerElapsed */
+        $handlerElapsed = new DeferredFuture();
+        $handler = new TaskHandler(
+            self::handler(static function () use ($handlerElapsed): void {
+                $started = hrtime(true);
+                delay(0.01);
+                $handlerElapsed->complete((hrtime(true) - $started) / 1e9);
+            }),
+            null,
+        );
+        $catch = static function (): void {
+        };
+
+        $started = hrtime(true);
+        $handler->run($context, '1000-0', $payload, $catch, false);
+        $attemptElapsed = (hrtime(true) - $started) / 1e9;
+        EventLoop::run();
+
+        // Allow for rounding when hrtime() returns floating-point clock readings.
+        $tolerance = 0.000001;
+        Assert::true($handlerElapsed->isComplete());
+        Assert::float($this->finishedAttempt($subscriber)->durationSeconds)
+            ->greaterThanOrEqual($handlerElapsed->getFuture()->await() - $tolerance)
+            ->lessThanOrEqual($attemptElapsed + $tolerance);
+    }
+
+    public function completesDeferredErrorCallback(): void
+    {
+        $task = new QueueTask(QueueHandlerStub::class);
+        $payload = Payload::fromTask($task);
+        $data = QueueMessage::makeMessage($task, QueueContext::make(QueueSchemaStub::high));
+        $subscriber = new RecordingSubscriber(Event::CallbackDeferred, Event::CallbackDone);
+        $context = $this->context(new ScriptedRedisLink([$data]), $subscriber);
+        $failure = new RuntimeException();
+        $handler = new TaskHandler(
+            self::handler(static function () use ($failure): never {
+                throw $failure;
+            }),
+            null,
+        );
+        $routed = [];
+        $catch = static function (
+            Context $context,
+            string $id,
+            Payload $payload,
+            Throwable $error,
+        ) use (&$routed): void {
+            $routed[] = $error;
+        };
+
+        $ack = $handler->run($context, '1000-0', $payload, $catch, false);
+        EventLoop::run();
+
+        Assert::false($ack);
+        Assert::same($routed, [$failure]);
+        $events = $subscriber->events();
+        Assert::same(array_column($events, 0), [Event::CallbackDeferred, Event::CallbackDone]);
+        $deferred = $events[0][1];
+        $done = $events[1][1];
+        Assert::instanceOf($deferred, CallbackEvent::class);
+        Assert::instanceOf($done, CallbackEvent::class);
+        Assert::same($done->id, $deferred->id);
     }
 
     /**
@@ -350,7 +423,7 @@ final class TaskHandlerTest
         $catch = static function (): void {
         };
         $milliseconds = (int)(microtime(true) * 1000) + ($offsetMilliseconds ?? 0);
-        $id = $offsetMilliseconds === null ? 'invalid-id' : $milliseconds . '-0';
+        $id = $offsetMilliseconds === null ? 'invalid-id' : $milliseconds . '-9';
 
         $before = microtime(true);
         $handler->run($context, $id, $payload, $catch, $reclaimed);

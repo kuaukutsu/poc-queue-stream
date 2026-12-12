@@ -50,7 +50,7 @@ final readonly class TaskHandler
         bool $reclaimed,
     ): bool {
         $nowSeconds = microtime(true);
-        $startedAt = (float) hrtime(true);
+        $startedAt = hrtime(true);
         $routingKey = $context->schema->getRoutingKey();
         $context->trigger(
             Event::MessageAttemptStarted,
@@ -89,7 +89,7 @@ final readonly class TaskHandler
                 }
             }
         } finally {
-            $durationSeconds = ((float) hrtime(true) - $startedAt) / 1e9;
+            $durationSeconds = fdiv(hrtime(true) - $startedAt, 1e9);
             $context->trigger(
                 Event::MessageAttemptFinished,
                 new MessageAttemptFinishedEvent(
@@ -97,7 +97,7 @@ final readonly class TaskHandler
                     $context->groupName,
                     $outcome,
                     $durationSeconds,
-                    $reclaimed ? null : $this->queueWaitSeconds($identity, $nowSeconds),
+                    $reclaimed ? null : AttemptTiming::queueWaitSeconds($identity, $nowSeconds),
                     $attempt,
                 ),
             );
@@ -114,17 +114,6 @@ final readonly class TaskHandler
         $this->handleCatch($catchHandle, $context, $identity, $payload, $failure);
 
         return $outcome !== AttemptOutcome::Error;
-    }
-
-    private function queueWaitSeconds(string $identity, float $nowSeconds): ?float
-    {
-        if (preg_match('/\A([0-9]+)-[0-9]+\z/', $identity, $parts) !== 1) {
-            return null;
-        }
-
-        $seconds = $nowSeconds - (float) $parts[1] / 1000.0;
-
-        return $seconds >= 0 ? $seconds : null;
     }
 
     private function tryCatch(?string $message, Throwable $throwable): bool
