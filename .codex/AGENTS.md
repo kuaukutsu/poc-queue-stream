@@ -36,9 +36,26 @@ Do not commit credentials or populated local environment files. Keep secrets in 
 
 You run inside a Linux Docker container. The `hc` CLI in this container talks to a herdr-core that also runs here. The host's Herdr App shows this core as a remote machine, so every terminal you create is visible to the user there.
 
-- Use `hc` to create and manage terminals, and follow the `herdr` skill for exact syntax. If the skill and this note disagree, trust `hc --help` and the skill.
+- Use `hc` to create and manage terminals. Consult `hc --skill` and `hc <command> --help` for the installed CLI.
 - Terminals you create already live in this container, with the same network (VPN), filesystem (`/app`), user, and credentials. Do not try to reach the host, and do not use `docker`, `make`, or `ssh` to start sub-agents.
-- To start a sub-agent, run it directly in a new terminal, for example `hc run --bg --cwd /app codex "<task>"`. Record the terminal ID that `hc` returns.
-- When you delegate a task, tell the sub-agent in its prompt to report back with `hc send <your-terminal-id> "<result>"`, then check progress with `hc ls` and read the terminal's output instead of polling blindly.
+- Record the terminal ID returned by `hc run`. Check `first_message.sent` and inspect `hc get <id>` and `hc read <id>` if delivery failed. Check progress with `hc ls` and `hc wait <id>`.
 - Give each sub-agent a narrow, self-contained task and its own working area. Do not let two sub-agents edit the same files at once.
 - Stop terminals you no longer need.
+
+### PHP templates
+
+Check `hc templates` before delegation. Each local `~/.config/herdr-core/templates/<role>.md` uses YAML frontmatter with `name`, `description`, and `command: codex --no-daemon`. Copy the name, description and body (`developer_instructions`) from the installed PHP plugin's `codex/agents/<role>.toml` when creating or refreshing a template. The body supplies the role instructions in the first message. Assign work directly to the worker and prohibit recursive delegation.
+
+| Template | Scope |
+|---|---|
+| `php_engineer` | Implement production PHP within the assigned files and contracts. |
+| `test_testo_writer` | Write and run focused Testo tests for the assigned behavior. |
+| `php_reviewer` | Review the specified diff read-only and report findings with file and line references. |
+
+Pass the task on launch. Expand the parent's terminal ID in the launching shell so the worker knows where to report completion or blockers. Replace the example scope with the actual assignment.
+
+```sh
+hc run --bg --cwd /app --name implementation php_engineer "Implement <scope>. Report via hc send $HC_TERMINAL_ID '<result>'."
+hc run --bg --cwd /app --name tests test_testo_writer "Test <scope>. Report via hc send $HC_TERMINAL_ID '<result>'."
+hc run --bg --cwd /app --name review php_reviewer "Review <diff> read-only. Report via hc send $HC_TERMINAL_ID '<result>'."
+```
