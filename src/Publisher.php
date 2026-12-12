@@ -58,10 +58,6 @@ final readonly class Publisher implements PublisherInterface
             $groupAwait[] = async($this->push(...), $schema, $task, $context);
         }
 
-        if ($groupAwait === []) {
-            return [];
-        }
-
         /**
          * @var list<non-empty-string>
          */

@@ -22,6 +22,7 @@ help: ## Display this help screen
 -include .docker/php/asdf.mk
 -include .docker/php/composer.mk
 -include .docker/php/review.mk
+-include .docker/php/tests.mk
 
 ## AI
 

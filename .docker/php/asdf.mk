@@ -1,6 +1,6 @@
 ##@ PHP
 
-php-set: _asdf_install
+php-set: _asdf_install ## php asdf install and set latest version
 	asdf set php latest:$(PHP_VERSION)
 
 _asdf_install:
