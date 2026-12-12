@@ -1,7 +1,9 @@
-.PHONY: codex oherdr codex_backup codex_restore
+.PHONY: codex codex_backup codex_restore
 
 CODEX_IMAGE ?= codex-cli:$(AGENT_PROJECT_ID)
 CODEX_NAME ?= codex_$(PROJECT_NAME)
+
+##@ CODEX
 
 codex: _codex_volume_create agent-vpn-check ## codex
 	docker build \
@@ -24,12 +26,7 @@ codex: _codex_volume_create agent-vpn-check ## codex
 	docker image rm -f "$(CODEX_IMAGE)" >/dev/null 2>&1 || true; \
 	exit $$rc
 
-oherdr: ## herdr agent=codex
-	HERDR_AGENT=codex docker exec -it \
-      -u $(USER) \
-      -w /app \
-      $(CODEX_NAME) \
-      codex
+## backup ~
 
 codex_backup:
 	mkdir -p .codex/backup

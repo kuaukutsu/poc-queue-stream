@@ -26,8 +26,10 @@ help: ## Display this help screen
 ## AI
 
 -include .agents/agent.mk
--include .claude/Makefile
+#-include .claude/Makefile
+#-include .claude/herdr.mk
 -include .codex/Makefile
+-include .codex/herdr.mk
 
 ## Serve
 

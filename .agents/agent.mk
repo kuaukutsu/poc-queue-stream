@@ -1,4 +1,4 @@
-##@ AI
+##@ AI tools
 
 .PHONY: agent_vpn_check agent-vpn-check
 agent-vpn-check: agent_vpn_check
