@@ -1,0 +1,41 @@
+name: Mutation tests
+
+on: [pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  infection:
+    name: Infection (PHP 8.3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: redis, pcntl
+          coverage: pcov
+
+      - name: Install composer dependencies
+        uses: ramsey/composer-install@v3
+        with:
+          dependency-versions: highest
+          composer-options: --optimize-autoloader
+
+      - name: Run Infection
+        run: |
+          mkdir -p runtime/logs
+          vendor/bin/infection --threads=1
+
+      - name: Upload Infection log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: infection-log
+          path: runtime/logs/infection.log
+          if-no-files-found: ignore
