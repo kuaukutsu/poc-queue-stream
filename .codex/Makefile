@@ -10,7 +10,7 @@ codex: _codex_volume_create agent-vpn-check ## codex
 	  --build-arg UID=$(USER) \
 	  --build-arg PHP_VERSION=$(PHP_VERSION) \
 	  --build-arg WORKDIR=/app \
-	  --target cli \
+	  --target agent \
 	  -t "$(CODEX_IMAGE)" .codex
 	@rc=0; \
 	docker run --init --rm -it \
