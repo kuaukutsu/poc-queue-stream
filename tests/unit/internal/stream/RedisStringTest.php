@@ -16,6 +16,14 @@ use Testo\Test;
 #[Covers(RedisString::class)]
 final class RedisStringTest
 {
+    public function returnsStoredZeroAsString(): void
+    {
+        $link = new ScriptedRedisLink(['0']);
+        $redisString = new RedisString(new RedisClient($link), QueueSchemaStub::high);
+
+        Assert::same($redisString->get('task-1'), '0');
+    }
+
     public function treatsEmptyStoredValueAsMissing(): void
     {
         $link = new ScriptedRedisLink(['']);

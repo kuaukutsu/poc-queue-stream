@@ -1,3 +1,5 @@
+##@ COMPOSER
+
 ci: ## composer install
 	$(DOCKER_RUN) -e TINI_SUBREAPER=true \
 		composer:latest \

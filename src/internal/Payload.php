@@ -37,20 +37,18 @@ final readonly class Payload
         $uuid = 'unknown';
         $target = 'unknown';
         foreach (array_chunk($payload, 2) as $pair) {
-            if (!isset($pair[1])) {
-                continue;
+            if (isset($pair[1])) {
+                [$field, $value] = $pair;
+
+                /**
+                 * @var non-empty-string $value
+                 */
+                match ($field) {
+                    'uuid' => $uuid = $value,
+                    'target' => $target = $value,
+                    default => null,
+                };
             }
-
-            [$field, $value] = $pair;
-
-            /**
-             * @var non-empty-string $value
-             */
-            match ($field) {
-                'uuid' => $uuid = $value,
-                'target' => $target = $value,
-                default => null,
-            };
         }
 
         return new self(uuid: $uuid, target: $target);

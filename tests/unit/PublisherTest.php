@@ -29,7 +29,7 @@ final class PublisherTest
     public function storesPayloadBeforeAddingStreamEntry(): void
     {
         $schema = QueueSchemaStub::high;
-        $context = QueueContext::make($schema);
+        $context = QueueContext::make($schema)->withExternal(['requestId' => 'request-7']);
         $task = new QueueTask(QueueHandlerStub::class, ['id' => 7]);
         $link = new ScriptedRedisLink(['OK', '42-0']);
         $publisher = new Publisher(new RedisClient($link));

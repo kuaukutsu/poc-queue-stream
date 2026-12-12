@@ -1,4 +1,6 @@
-.PHONY: psalm phpstan phpcs phpcbf rector tests
+.PHONY: psalm phpstan phpcs phpcbf rector
+
+##@ REVIEW TOOLS
 
 psalm: ## psalm
 	$(DOCKER_RUN) \
@@ -24,11 +26,6 @@ rector: ## rector
 	$(DOCKER_RUN) \
 		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
 		./vendor/bin/rector
-
-tests: ## unit tests
-	$(DOCKER_RUN) \
-		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
-		./vendor/bin/testo
 
 review: # review: code snifferphp + psalm + phpstan
 	- make phpcs

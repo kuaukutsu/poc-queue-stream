@@ -1,4 +1,6 @@
-FROM ghcr.io/kuaukutsu/php:8.3-cli AS app_setup
+ARG PHP_VERSION=8.4
+
+FROM ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli AS build
 
 # Arguments
 ARG UID=10001
@@ -24,16 +26,23 @@ RUN <<EOF
 EOF
 ENV COMPOSER_CACHE_DIR=/var/.composer
 
-FROM app_setup AS app_worker
+FROM build AS app_worker
 
 RUN install-php-extensions igbinary
 
 USER $UID
 WORKDIR $WORKDIR
 
-FROM app_setup AS app_devel
+FROM build AS app_devel
 
 RUN install-php-extensions igbinary xdebug
+
+USER $UID
+WORKDIR $WORKDIR
+
+FROM build AS tests
+
+RUN install-php-extensions pcov
 
 USER $UID
 WORKDIR $WORKDIR
