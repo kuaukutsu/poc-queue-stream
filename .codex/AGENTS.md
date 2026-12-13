@@ -30,7 +30,12 @@ Do not commit credentials or populated local environment files. Keep secrets in 
 
 - Delegate PHP implementation to `php_engineer`.
 - Delegate PHP code review to `php_reviewer`.
-- Before delegating PHP test writing, check which test frameworks are installed in the project. If only PHPUnit is installed, use `test_phpunit_writer`. If only Testo is installed, use `test_testo_writer`. If both are installed or neither is installed, ask the user which framework to use before delegating.
+- Before delegating PHP test writing, check which test frameworks are installed in the project. If only PHPUnit is installed, use `test_phpunit_writer`. If only Testo is installed, use the Testo template that matches the workflow below. If both are installed or neither is installed, ask the user which framework to use before delegating.
+- When using Testo, prefer TDD for new features. Start with `test_testo_writer_tdd` to write and verify a failing test for the agreed behavior. Delegate implementation to `php_engineer` and rerun the same test afterward. Use `test_testo_writer` when adding tests to existing behavior outside TDD.
+
+## Branch and Worktree Cleanup
+
+- After a pull request is merged, verify that its changes are in the target branch. Remove the worktrees and local and remote branches you created for that work. Preserve any unmerged changes and workspaces used for other tasks.
 
 ## Working with Herdr (`hc`)
 
@@ -44,18 +49,22 @@ You run inside a Linux Docker container. The `hc` CLI in this container talks to
 
 ### PHP templates
 
-Check `hc templates` before delegation. Each local `~/.config/herdr-core/templates/<role>.md` uses YAML frontmatter with `name`, `description`, and `command: codex --no-daemon -c check_for_update_on_startup=false`. The flag prevents the container's Codex from attempting a global npm update during startup. Copy the name, description and body (`developer_instructions`) from the installed PHP plugin's `codex/agents/<role>.toml` when creating or refreshing a template. The body supplies the role instructions in the first message. Assign work directly to the worker and prohibit recursive delegation.
+Check `hc templates` before delegation. Each local `~/.config/herdr-core/templates/<role>.md` uses YAML frontmatter with `name`, `description`, and `command`. Start the command with `codex --no-daemon -c check_for_update_on_startup=false` and append `--model <model> -c model_reasoning_effort=<effort>` for templates listed below. The startup check setting prevents the container's Codex from attempting a global npm update during startup.
 
-| Template | Scope |
-|---|---|
-| `php_engineer` | Implement production PHP within the assigned files and contracts. |
-| `test_testo_writer` | Write and run focused Testo tests for the assigned behavior. |
-| `php_reviewer` | Review the specified diff read-only and report findings with file and line references. |
+When creating or refreshing a template, copy the name, description, and body (`developer_instructions`) from the installed PHP plugin's `codex/agents/<role>.toml`. Use the `test_testo_writer` role as the basis for `test_testo_writer_tdd` and preserve the TDD template's distinct name, description, and test-first workflow. The body supplies the role instructions in the first message. Assign work directly to the worker and prohibit recursive delegation.
+
+| Template | Model | Reasoning effort | Scope |
+|---|---|---|---|
+| `php_engineer` | `gpt-6.2-sol` | `high` | Implement production PHP within the assigned files and contracts. |
+| `test_testo_writer` | `gpt-6-luna` | `high` | Write and run focused Testo tests for existing behavior. |
+| `test_testo_writer_tdd` | `gpt-6.2-sol` | `high` | Write and run failing Testo tests for the agreed behavior before implementation. |
+| `php_reviewer` | `gpt-6.3-astra` | `medium` | Review the specified diff read-only and report findings with file and line references. |
 
 Pass the task on launch. Expand the parent's terminal ID in the launching shell so the worker knows where to report completion or blockers. Replace the example scope with the actual assignment.
 
 ```sh
 hc run --bg --rm --cwd /app --name implementation php_engineer "Implement <scope>. Report via hc send $HC_TERMINAL_ID '<result>'."
 hc run --bg --rm --cwd /app --name tests test_testo_writer "Test <scope>. Report via hc send $HC_TERMINAL_ID '<result>'."
+hc run --bg --rm --cwd /app --name tdd-tests test_testo_writer_tdd "Write failing Testo tests for <agreed behavior>. Report via hc send $HC_TERMINAL_ID '<result>'."
 hc run --bg --rm --cwd /app --name review php_reviewer "Review <diff> read-only. Report via hc send $HC_TERMINAL_ID '<result>'."
 ```
