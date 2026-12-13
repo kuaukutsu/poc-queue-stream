@@ -17,6 +17,7 @@ claude: _claude_volume_create agent-vpn-check agent_secrets ## claude
 	  -u "$(USER)" \
 	  --network "container:$(AGENT_VPN_CONTAINER)" \
 	  --mount "type=bind,src=$(AGENT_VPN_RESOLVE_CONF),dst=/etc/resolv.conf,readonly" \
+	  --tmpfs "/home/developer/.docker:uid=$(USER),gid=$(USER),mode=0700" \
 	  --name $(CLAUDE_NAME) \
 	  -v "$(AGENT_SECRETS_DIR):/run/secrets:ro" \
 	  -v "$(CLAUDE_NAME)_data:/home/developer" \
