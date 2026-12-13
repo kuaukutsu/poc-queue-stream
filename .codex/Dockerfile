@@ -51,6 +51,10 @@ ENV COMPOSER_CACHE_DIR=/var/.composer
 USER $UID
 WORKDIR $WORKDIR
 
+# herdr
+RUN curl -fsSL https://releases.herdr.dev/app/install.sh | sh
+ENV PATH="/home/developer/.local/bin:${PATH}"
+
 RUN <<EOF
   git config --global user.name "Dmitriy Krivopalov"
   git config --global user.email "dimarik82@gmail.com"

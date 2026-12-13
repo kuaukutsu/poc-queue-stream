@@ -17,6 +17,7 @@ codex: _codex_volume_create agent-vpn-check agent_secrets ## codex
 	  -u "$(USER)" \
 	  --network "container:$(AGENT_VPN_CONTAINER)" \
 	  --mount "type=bind,src=$(AGENT_VPN_RESOLVE_CONF),dst=/etc/resolv.conf,readonly" \
+	  --tmpfs "/home/developer/.docker:uid=$(USER),gid=$(USER),mode=0700" \
 	  --name $(CODEX_NAME) \
 	  -v "$(AGENT_SECRETS_DIR):/run/secrets:ro" \
 	  -v "$(CODEX_NAME)_data:/home/developer" \

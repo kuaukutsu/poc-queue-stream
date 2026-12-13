@@ -1,2 +1,30 @@
-project_doc_fallback_filenames = [".codex/AGENTS.md", ".codex/AGENTS.override.md"]
+# --- Автономность и права ---
+# У вас уже стоит полный доступ к ФС и сети внутри контейнера:
 sandbox_mode = "danger-full-access"
+# Не спрашивать подтверждение перед каждым запуском shell-команд ("never" или "on-request"):
+approval_policy = "on-request"
+
+# --- Модель и качество ответов ---
+# Уровень размышлений модели: "low", "medium", "high" или "xhigh" (для сложных задач):
+model_reasoning_effort = "high"
+# Лаконичный стиль ответов без лишней «воды» в терминале:
+personality = "pragmatic"
+
+# --- Контекст и документация ---
+project_doc_fallback_filenames = [".codex/AGENTS.md", ".codex/AGENTS.override.md"]
+# Поиск в интернете ("cached" — быстрый из кэша, "live" — в реальном времени, "disabled"):
+web_search = "cached"
+
+[features]
+# Отключаем фоновый сервер, чтобы не зависал на автообновлении в Docker:
+daemon_auto_start = false
+# Кэширует окружение шелла (PATH, алиасы), ускоряя повторные вызовы команд:
+shell_snapshot = true
+# Включает команду /undo для быстрого отката изменений, сделанных агентом:
+undo = true
+# Память между сессиями и поддержка навыков (skills):
+memories = true
+
+[shell_environment_policy]
+# Защита от случайной утечки чувствительных переменных окружения в промпт/логи:
+exclude = ["AWS_SECRET_ACCESS_KEY", "DATABASE_PASSWORD", "GITHUB_TOKEN"]
