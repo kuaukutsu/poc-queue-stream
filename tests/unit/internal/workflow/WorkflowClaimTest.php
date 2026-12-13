@@ -85,6 +85,7 @@ final class WorkflowClaimTest
         $counts = array_column($events, 'count');
         Assert::same($counts, [2]);
         Assert::same([$events[0]->routingKey, $events[0]->groupName], ['high', 'workers']);
+        Assert::same($events[0]->getMessage(), 'Messages redelivered.');
         Assert::same($subscriber->events()[0][1], $events[0]);
     }
 
