@@ -21,6 +21,11 @@
 
 Do not commit credentials or populated local environment files. Keep secrets in the documented local env files and provide only placeholder values in examples. Avoid weakening VPN checks or exposing credentials in image build output.
 
+## GitHub CLI
+
+- Use `gh` for GitHub and pull request operations. Use the inherited `GH_TOKEN` if present. In the agent container, the project Makefile mounts the decrypted agent secrets at `/run/secrets/agent.env`. If the token is absent from the environment, read the `GH_TOKEN` entry from that file and pass it in the command environment. Verify access with `gh repo view` before starting an interactive login.
+- Keep the token in the command environment and out of logs, command arguments, and repository files. Use the same environment with `gh auth git-credential` for HTTPS Git authentication. If `origin` uses SSH, set an HTTPS push URL for the Git invocation with `git -c remote.origin.pushurl=https://github.com/OWNER/REPO.git push -u origin HEAD`.
+
 ## Communication Guidelines
 
 - write all code and code comments in English
