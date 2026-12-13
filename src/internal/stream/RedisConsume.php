@@ -118,7 +118,13 @@ final readonly class RedisConsume
     }
 
     /**
-     * @return array{}|array{0: non-empty-string, 1: ?list<array{0: non-empty-string, 1: list<string>}>}
+     * The optional third element contains deleted entry IDs.
+     *
+     * @return array{}|array{
+     *     0: non-empty-string,
+     *     1: ?list<array{0: non-empty-string, 1: list<string>}>,
+     *     2?: list<non-empty-string>,
+     * }
      * @see https://redis.io/docs/latest/commands/xautoclaim/
      */
     public function autoclaim(string $start = '0-0'): array
@@ -136,7 +142,11 @@ final readonly class RedisConsume
 
         if (is_array($result)) {
             /**
-             * @var array{0: non-empty-string, 1: ?list<array{0: non-empty-string, 1: list<string>}>}
+             * @var array{
+             *     0: non-empty-string,
+             *     1: ?list<array{0: non-empty-string, 1: list<string>}>,
+             *     2?: list<non-empty-string>,
+             * }
              */
             return $result;
         }
