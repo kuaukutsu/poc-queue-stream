@@ -39,10 +39,12 @@ final class WorkflowClaimTest
 {
     /**
      * @param list<non-empty-string>|null $deletedIds
+     * @param array{}|null $emptyEntries
      */
-    #[DataSet([['100-0']], 'response includes deleted IDs')]
-    #[DataSet([null], 'legacy response without a deleted IDs list')]
-    public function countsClaimedEntriesOnly(?array $deletedIds): void
+    #[DataSet([['100-0'], []], 'response includes deleted IDs')]
+    #[DataSet([null, []], 'legacy response without a deleted IDs list')]
+    #[DataSet([null, null], 'nonterminal page with a null entry list')]
+    public function countsClaimedEntriesOnly(?array $deletedIds, ?array $emptyEntries): void
     {
         $first = new QueueTask(QueueHandlerStub::class);
         $second = new QueueTask(QueueHandlerStub::class);
@@ -51,7 +53,7 @@ final class WorkflowClaimTest
             ['102-0', ['uuid', $second->getUuid(), 'target', $second->target]],
         ];
         $queue = QueueContext::make(QueueSchemaStub::high);
-        $emptyPage = ['101-0', []];
+        $emptyPage = ['101-0', $emptyEntries];
         $claimedPage = ['0-0', $entries];
         if ($deletedIds !== null) {
             $emptyPage[] = [];
