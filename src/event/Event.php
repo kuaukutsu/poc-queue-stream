@@ -29,4 +29,6 @@ enum Event: string
     case MessagesRedelivered = 'messages redelivered';
 
     case MessageDLQWritten = 'message DLQ written';
+
+    case StreamOperationFailed = 'stream operation failed';
 }

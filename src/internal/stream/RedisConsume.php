@@ -197,8 +197,9 @@ final readonly class RedisConsume
     /**
      * @see https://redis.io/docs/latest/commands/xack/
      */
-    public function ack(string $identity, string ...$identities): bool
+    public function ack(string $identity, string ...$identities): int
     {
+        /** @var int $result XACK returns the number of entries acknowledged. */
         $result = $this->client->execute(
             'XACK',
             $this->key,
@@ -207,7 +208,7 @@ final readonly class RedisConsume
             ...$identities,
         );
 
-        return $result > 0;
+        return $result;
     }
 
     /**

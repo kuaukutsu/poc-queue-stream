@@ -7,8 +7,10 @@ declare(strict_types=1);
 namespace kuaukutsu\poc\queue\stream\internal\workflow;
 
 use Closure;
+use Throwable;
 use kuaukutsu\poc\queue\stream\event\Event;
 use kuaukutsu\poc\queue\stream\event\MessagesRedeliveredEvent;
+use kuaukutsu\poc\queue\stream\event\StreamOperation;
 use kuaukutsu\poc\queue\stream\internal\stream\RedisConsume;
 use kuaukutsu\poc\queue\stream\internal\Context;
 use kuaukutsu\poc\queue\stream\internal\Payload;
@@ -26,6 +28,9 @@ final readonly class WorkflowClaim
     ) {
     }
 
+    /**
+     * @throws Throwable If a stream operation or message processing fails.
+     */
     public function __invoke(Context $ctx, WorkflowCatch $catch): void
     {
         $action = $this->action->run(...);
@@ -48,7 +53,7 @@ final readonly class WorkflowClaim
 
         $cursor = '0-0';
         do {
-            $batch = $ctx->awaitOperation(fn() => $this->stream->autoclaim($cursor));
+            $batch = $ctx->awaitOperation(fn() => $this->stream->autoclaim($cursor), StreamOperation::XAutoClaim);
             if (!isset($batch[0])) {
                 return;
             }
