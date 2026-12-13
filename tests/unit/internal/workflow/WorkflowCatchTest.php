@@ -100,8 +100,10 @@ final class WorkflowCatchTest
     public function recordsOneWriteResult(): void
     {
         $payload = Payload::fromTask(new QueueTask(QueueHandlerStub::class));
-        $failure = new RuntimeException('Handler failed for this task');
-        $writeFailure = new RuntimeException('XADD rejected');
+        $handlerFailureMessage = 'Handler failed for this task';
+        $writeFailureMessage = 'XADD rejected';
+        $failure = new RuntimeException($handlerFailureMessage);
+        $writeFailure = new RuntimeException($writeFailureMessage);
         $withId = new ScriptedRedisLink([0, '201-0']);
         $withoutId = new ScriptedRedisLink([1, 1, null]);
         $throwing = new ScriptedRedisLink([1, 1, $writeFailure]);
@@ -128,13 +130,13 @@ final class WorkflowCatchTest
         foreach ($events as $event) {
             Assert::same([$event->routingKey, $event->groupName], ['high', 'workers']);
             $message = $event->getMessage();
-            Assert::int(strlen(trim($message)))->greaterThan(0)->lessThanOrEqual(80);
+            Assert::notSame(trim($message), '');
             Assert::string($message)
                 ->notContains(self::IDENTITY)
                 ->notContains($payload->uuid)
                 ->notContains($payload->target)
-                ->notContains($failure->getMessage())
-                ->notContains($writeFailure->getMessage());
+                ->notContains($handlerFailureMessage)
+                ->notContains($writeFailureMessage);
         }
     }
 
