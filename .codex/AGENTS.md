@@ -42,6 +42,7 @@ Do not commit credentials or populated local environment files. Keep secrets in 
 ## Branch and Worktree Cleanup
 
 - After a pull request is merged, verify that its changes are in the target branch. Remove the worktrees and local and remote branches you created for that work. Preserve any unmerged changes and workspaces used for other tasks.
+- During task cleanup, use `hc ls --all` and the recorded terminal IDs to identify terminals opened for implementation, testing, and review. Stop live task terminals with `hc kill <id>` and remove any finished task terminals that remain with `hc rm <id>`. Run `hc ls --all` again to verify the task terminals are gone. Preserve terminals used for other work.
 
 ## Working with Herdr (`hc`)
 
