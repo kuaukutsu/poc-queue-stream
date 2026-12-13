@@ -103,6 +103,9 @@ final class Context
         $this->payloadList[] = $payloadUuid;
     }
 
+    /**
+     * @throws Throwable If executing XACK or deleting the batch payloads throws.
+     */
     public function sendAck(): void
     {
         $ids = $this->ackList;
@@ -113,7 +116,6 @@ final class Context
                 $acknowledged = $this->streamGroup->ack($ids[0], ...$remainingIds);
             } catch (Throwable $exception) {
                 $this->reportStreamFailure(StreamOperation::XAck, StreamFailureReason::Exception, $requested);
-                /** @psalm-suppress MissingThrowsDocblock The ACK failure already propagated before reporting. */
                 throw $exception;
             }
 
@@ -213,6 +215,9 @@ final class Context
         unset($this->callbackList[$callbackId]);
     }
 
+    /**
+     * @throws Throwable If flushing queued acknowledgements or removing the consumer from its group fails.
+     */
     public function cancel(): void
     {
         $this->sendAck();
