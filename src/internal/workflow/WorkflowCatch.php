@@ -9,7 +9,10 @@ namespace kuaukutsu\poc\queue\stream\internal\workflow;
 use Throwable;
 use Amp\CancelledException;
 use kuaukutsu\queue\core\QueueMessage;
+use kuaukutsu\poc\queue\stream\event\DlqOutcome;
+use kuaukutsu\poc\queue\stream\event\DlqReason;
 use kuaukutsu\poc\queue\stream\event\Event;
+use kuaukutsu\poc\queue\stream\event\MessageDLQWrittenEvent;
 use kuaukutsu\poc\queue\stream\event\MessageErrorEvent;
 use kuaukutsu\poc\queue\stream\event\SystemExceptionEvent;
 use kuaukutsu\poc\queue\stream\exception\WorkflowException;
@@ -44,7 +47,7 @@ final readonly class WorkflowCatch
                 new MessageErrorEvent($payload, $exception),
             );
 
-            $this->dlq($ctx, $identity, $payload, $exception->getMessage());
+            $this->dlq($ctx, $identity, $payload, $exception->getMessage(), DlqReason::InvalidPayload);
             return;
         }
 
@@ -54,7 +57,7 @@ final readonly class WorkflowCatch
                 new MessageErrorEvent($payload, $exception),
             );
 
-            $this->dlq($ctx, $identity, $payload, $exception->getMessage());
+            $this->dlq($ctx, $identity, $payload, $exception->getMessage(), DlqReason::Timeout);
             return;
         }
 
@@ -64,7 +67,7 @@ final readonly class WorkflowCatch
                 new MessageErrorEvent($payload, $exception),
             );
 
-            $this->dlq($ctx, $identity, $payload, $exception->getMessage());
+            $this->dlq($ctx, $identity, $payload, $exception->getMessage(), DlqReason::HandlerError);
             return;
         }
 
@@ -84,6 +87,7 @@ final readonly class WorkflowCatch
                     $attempts,
                     $exception->getMessage(),
                 ),
+                DlqReason::AttemptsExhausted,
             );
 
             $ctx->setAck($identity, $payload->uuid);
@@ -94,10 +98,11 @@ final readonly class WorkflowCatch
         $this->incrAttempt($ctx, $payload, $attempts);
     }
 
-    private function dlq(Context $ctx, string $identity, Payload $payload, string $reason): void
+    private function dlq(Context $ctx, string $identity, Payload $payload, string $reason, DlqReason $category): void
     {
+        $outcome = DlqOutcome::Error;
         try {
-            $this->stream->addDLQ(
+            $dlqIdentity = $this->stream->addDLQ(
                 [
                     'id' => $identity,
                     'reason' => $reason,
@@ -105,10 +110,18 @@ final readonly class WorkflowCatch
                     'target' => $payload->target,
                 ],
             );
+            if ($dlqIdentity !== null) {
+                $outcome = DlqOutcome::Written;
+            }
         } catch (Throwable $exception) {
             $ctx->trigger(
                 Event::RuntimeException,
                 new SystemExceptionEvent($exception),
+            );
+        } finally {
+            $ctx->trigger(
+                Event::MessageDLQWritten,
+                new MessageDLQWrittenEvent($ctx->schema->getRoutingKey(), $ctx->groupName, $outcome, $category),
             );
         }
     }

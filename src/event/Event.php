@@ -27,4 +27,6 @@ enum Event: string
     case MessageAttemptFinished = 'message attempt finished';
 
     case MessagesRedelivered = 'messages redelivered';
+
+    case MessageDLQWritten = 'message DLQ written';
 }
