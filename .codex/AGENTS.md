@@ -21,6 +21,12 @@
 
 Do not commit credentials or populated local environment files. Keep secrets in the documented local env files and provide only placeholder values in examples. Avoid weakening VPN checks or exposing credentials in image build output.
 
+## GitHub CLI
+
+- Use `gh` for GitHub and pull request operations. The container entrypoint exports `GH_TOKEN` from `/run/secrets/agent.env` to the process started by `docker run` and calls `gh auth setup-git` to configure the Git credential helper.
+- The Herdr bridge in `.codex/herdr.mk` launches through `docker exec`, which starts with the container's configured environment. Use an inherited `GH_TOKEN` when available. Otherwise read only that entry from `/run/secrets/agent.env` and pass it to the command environment. Verify access with `gh repo view` before starting an interactive login.
+- Keep the token in the command environment and out of logs, command arguments, and repository files. Use the same environment with `gh auth git-credential` for HTTPS Git authentication. If `origin` uses SSH, set an HTTPS push URL for the Git invocation with `git -c remote.origin.pushurl=https://github.com/OWNER/REPO.git push -u origin HEAD`.
+
 ## Communication Guidelines
 
 - write all code and code comments in English
@@ -36,6 +42,7 @@ Do not commit credentials or populated local environment files. Keep secrets in 
 ## Branch and Worktree Cleanup
 
 - After a pull request is merged, verify that its changes are in the target branch. Remove the worktrees and local and remote branches you created for that work. Preserve any unmerged changes and workspaces used for other tasks.
+- During task cleanup, use `hc ls --all` and the recorded terminal IDs to identify terminals opened for implementation, testing, and review. Stop live task terminals with `hc kill <id>` and remove any finished task terminals that remain with `hc rm <id>`. Run `hc ls --all` again to verify the task terminals are gone. Preserve terminals used for other work.
 
 ## Working with Herdr (`hc`)
 

@@ -38,6 +38,7 @@ final readonly class WorkflowCatch
 
     /**
      * @param non-empty-string $identity
+     * @throws Throwable If flushing acknowledgements fails after the message exhausts its delivery attempts.
      */
     public function __invoke(Context $ctx, string $identity, Payload $payload, Throwable $exception): void
     {

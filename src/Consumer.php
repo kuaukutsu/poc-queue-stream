@@ -68,6 +68,9 @@ final class Consumer implements ConsumerInterface
         );
     }
 
+    /**
+     * @throws Throwable If flushing queued acknowledgements or removing the consumer from its group fails.
+     */
     #[Override]
     public function disconnect(): void
     {
