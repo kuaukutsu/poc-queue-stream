@@ -13,6 +13,7 @@ use kuaukutsu\poc\queue\stream\event\Event;
 use kuaukutsu\poc\queue\stream\event\EventDispatcher;
 use kuaukutsu\poc\queue\stream\event\EventInterface;
 use kuaukutsu\poc\queue\stream\event\MessageAckEvent;
+use kuaukutsu\poc\queue\stream\event\MessageAttemptFinishedEvent;
 use kuaukutsu\poc\queue\stream\event\StreamOperationFailedEvent;
 use kuaukutsu\poc\queue\stream\internal\Context;
 use kuaukutsu\poc\queue\stream\internal\stream\RedisConsume;
@@ -182,6 +183,12 @@ final class StreamFailureTest
         );
         Assert::count($this->eventsNamed($subscriber, Event::TimeoutCancellation->name), 1);
         Assert::same($this->eventsNamed($subscriber, self::FAILURE_EVENT), []);
+
+        $attempts = $this->eventsNamed($subscriber, Event::MessageAttemptFinished->name);
+        Assert::count($attempts, 1);
+        [[, $attempt]] = $attempts;
+        Assert::instanceOf($attempt, MessageAttemptFinishedEvent::class);
+        Assert::true($attempt->queueWaitSeconds !== null);
     }
 
     #[Covers(WorkflowClaim::class)]
