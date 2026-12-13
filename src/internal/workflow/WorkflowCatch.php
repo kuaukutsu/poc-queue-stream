@@ -118,12 +118,12 @@ final readonly class WorkflowCatch
                 Event::RuntimeException,
                 new SystemExceptionEvent($exception),
             );
-        } finally {
-            $ctx->trigger(
-                Event::MessageDLQWritten,
-                new MessageDLQWrittenEvent($ctx->schema->getRoutingKey(), $ctx->groupName, $outcome, $category),
-            );
         }
+
+        $ctx->trigger(
+            Event::MessageDLQWritten,
+            new MessageDLQWrittenEvent($ctx->schema->getRoutingKey(), $ctx->groupName, $outcome, $category),
+        );
     }
 
     /**
