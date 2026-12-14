@@ -56,5 +56,5 @@ RUN <<EOF
   git config --global user.email "dimarik82@gmail.com"
 EOF
 
-ENTRYPOINT ["entrypoint.sh"]
+ENTRYPOINT ["agent.sh"]
 CMD ["bash", "-l"]
