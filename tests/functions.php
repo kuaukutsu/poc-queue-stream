@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\tests;
 
-function argument(string $name, string | int | null $default = null): string | int | null
+function argument(string $name, string|int|null $default = null): string|int|null
 {
     global $argv;
 
