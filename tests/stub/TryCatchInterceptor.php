@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\tests\stub;
 
-use Override;
-use Throwable;
 use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\interceptor\InterceptorInterface;
 use kuaukutsu\queue\core\QueueMessage;
+use Override;
+use Throwable;
 
 /**
  * @note: Перехватываем исключение, обрабатываем, пишем в log, sentry, trace...

@@ -311,11 +311,12 @@ final class TaskHandlerTest
         };
 
         // Amp's timeout is unreferenced; the watchdog keeps the loop alive and bounds the wait.
-        $watchdog = $gate === null ? null : EventLoop::delay(5, static fn () => $gate->complete());
+        $watchdog = $gate === null ? null : EventLoop::delay(5, static fn() => $gate->complete());
+
         try {
             // Capture GET failures so identity and emitted events can both be checked.
             $result = async($handler->run(...), $context, '1000-0', $payload, $catch, false)
-                ->catch(static fn (Throwable $error): Throwable => $error)
+                ->catch(static fn(Throwable $error): Throwable => $error)
                 ->await();
         } finally {
             if ($watchdog !== null) {

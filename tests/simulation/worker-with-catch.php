@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-use kuaukutsu\queue\core\interceptor\ArgumentsVerifyInterceptor;
+use kuaukutsu\poc\queue\stream\Builder;
 use kuaukutsu\poc\queue\stream\tests\stub\QueueSchemaStub;
 use kuaukutsu\poc\queue\stream\tests\stub\TryCatchInterceptor;
-use kuaukutsu\poc\queue\stream\Builder;
+use kuaukutsu\queue\core\interceptor\ArgumentsVerifyInterceptor;
 
 use function Amp\trapSignal;
 use function kuaukutsu\poc\queue\stream\tests\argument;
@@ -24,7 +24,7 @@ $consumer = $builder
     ->withCatch(
         static function (?string $message, Throwable $exception): void {
             echo sprintf("data: %s\nerror: %s", $message, $exception->getMessage());
-        }
+        },
     )
     ->withInterceptors(
         new ArgumentsVerifyInterceptor(),

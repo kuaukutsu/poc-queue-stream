@@ -22,7 +22,7 @@ echo 'publisher run: ' . $schema->getRoutingKey() . PHP_EOL;
 $publisher = $builder->buildPublisher();
 
 $task = new QueueTask(
-/** @phpstan-ignore argument.type */
+    /** @phpstan-ignore argument.type */
     target: stdClass::class,
     arguments: [
         'id' => 1,

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\tests\stub;
 
-use Override;
-use LogicException;
 use kuaukutsu\queue\core\QueueContext;
 use kuaukutsu\queue\core\TaskInterface;
+use LogicException;
+use Override;
 
 final readonly class QueueExceptionHandlerStub implements TaskInterface
 {

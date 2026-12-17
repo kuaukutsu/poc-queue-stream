@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\tests\stub;
 
-use Override;
-use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use kuaukutsu\poc\queue\stream\event\Event;
 use kuaukutsu\poc\queue\stream\event\EventInterface;
 use kuaukutsu\poc\queue\stream\event\EventSubscriberInterface;
+use Override;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
 
 final readonly class TraceConsoleOutput implements EventSubscriberInterface
 {
@@ -38,7 +38,7 @@ final readonly class TraceConsoleOutput implements EventSubscriberInterface
                 '[%s] %s',
                 $name->value,
                 $event->getMessage(),
-            )
+            ),
         );
     }
 

@@ -10,8 +10,6 @@ namespace kuaukutsu\poc\queue\stream\event;
 enum StreamOperation: string
 {
     case XReadGroup = 'XREADGROUP';
-
     case XAutoClaim = 'XAUTOCLAIM';
-
     case XAck = 'XACK';
 }

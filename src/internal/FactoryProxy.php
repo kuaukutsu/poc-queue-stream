@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\internal;
 
-use Override;
 use InvalidArgumentException;
-use Psr\Container\ContainerExceptionInterface;
 use kuaukutsu\queue\core\handler\FactoryInterface;
+use Override;
+use Psr\Container\ContainerExceptionInterface;
 
 final readonly class FactoryProxy implements FactoryInterface
 {

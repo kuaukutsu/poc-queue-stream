@@ -95,9 +95,11 @@ final class PublisherTest
 
         try {
             $publisher->push($schema, $task, $context);
+
             throw new LogicException('Expected publication to throw.');
         } catch (QueuePublishException $exception) {
             Assert::same($exception->getPrevious(), $failure);
+
             throw $exception;
         } finally {
             Assert::same($link->calls(), [

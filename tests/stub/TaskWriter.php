@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\tests\stub;
 
-use Revolt\EventLoop;
 use kuaukutsu\queue\core\QueueContext;
+use Revolt\EventLoop;
 
 final readonly class TaskWriter
 {

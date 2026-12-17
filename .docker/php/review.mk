@@ -22,6 +22,17 @@ phpcbf: ## php code sniffer: automatically correct
 		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
 		./vendor/bin/phpcbf
 
+phpfix: ## php cs fixer: automatically correct
+	$(DOCKER_RUN) \
+		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
+		./vendor/bin/php-cs-fixer fix
+
+phpcheck: ## php cs fixer: dry-run
+	$(DOCKER_RUN) \
+		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
+		./vendor/bin/php-cs-fixer fix --dry-run --diff
+
+
 rector: ## rector
 	$(DOCKER_RUN) \
 		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \

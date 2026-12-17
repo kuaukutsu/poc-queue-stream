@@ -19,7 +19,7 @@ echo 'consumer run: ' . $schema->getRoutingKey() . PHP_EOL;
 /** @noinspection PhpUnhandledExceptionInspection */
 $builder = (new Builder(new FactoryProxy(new Container())))
     ->withConfig(
-        RedisConfig::fromUri('tcp://valkey:6379')
+        RedisConfig::fromUri('tcp://valkey:6379'),
     );
 
 $consumer = $builder->buildConsumer();

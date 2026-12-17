@@ -38,13 +38,13 @@ final readonly class NullConsoleOutput implements ConsoleOutputInterface
     }
 
     #[Override]
-    public function write(iterable | string $messages, bool $newline = false, int $options = 0): void
+    public function write(iterable|string $messages, bool $newline = false, int $options = 0): void
     {
         $this->output->write($messages, $newline, $options);
     }
 
     #[Override]
-    public function writeln(iterable | string $messages, int $options = 0): void
+    public function writeln(iterable|string $messages, int $options = 0): void
     {
         $this->output->writeln($messages, $options);
     }

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\tests\stub;
 
-use Override;
 use kuaukutsu\queue\core\SchemaInterface;
+use Override;
 
 enum QueueSchemaStub: string implements SchemaInterface
 {

@@ -1,4 +1,4 @@
-.PHONY: hc_codex hc_codex_add hc_codex_rm hc_codex_run hc_codex_attach
+.PHONY: hc_codex hc_codex_add hc_codex_rm hc_codex_session hc_codex_orchestrator
 
 NAME ?= codex
 
@@ -20,8 +20,10 @@ hc_codex_add: ## connect running codex container to herdr as a machine
 hc_codex_rm: ## forget the machine (does not stop remote terminals)
 	hc machine rm $(CODEX_NAME)
 
-hc_codex_run: ## start codex in a herdr terminal and return
+hc_codex_session: ## start codex (if needed) and attach to it
 	-hc run --bg --rm --on $(CODEX_NAME) --cwd /app --name $(NAME) codex
-
-hc_codex_attach: hc_codex_run ## start codex (if needed) and attach to it
 	hc attach $(CODEX_NAME)/$(NAME)
+
+hc_codex_orchestrator: ## start fleet orchestrator (if needed) and attach to it
+	-hc run --bg --rm --on $(CODEX_NAME) --cwd /app --name php-fleet php_orchestrator
+	hc attach $(CODEX_NAME)/php-fleet

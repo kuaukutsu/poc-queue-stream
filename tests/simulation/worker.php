@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-use Symfony\Component\Console\Output\ConsoleOutput;
-use kuaukutsu\queue\core\interceptor\ArgumentsVerifyInterceptor;
+use kuaukutsu\poc\queue\stream\Builder;
 use kuaukutsu\poc\queue\stream\interceptor\ExactlyOnceInterceptor;
 use kuaukutsu\poc\queue\stream\tests\stub\QueueSchemaStub;
 use kuaukutsu\poc\queue\stream\tests\stub\TraceConsoleOutput;
-use kuaukutsu\poc\queue\stream\Builder;
+use kuaukutsu\queue\core\interceptor\ArgumentsVerifyInterceptor;
+use Symfony\Component\Console\Output\ConsoleOutput;
 
 use function Amp\Redis\createRedisClient;
 use function Amp\trapSignal;
@@ -25,7 +25,7 @@ echo 'consumer run: ' . $schema->getRoutingKey() . PHP_EOL;
 
 $consumer = $builder
     ->withSubscribers(
-        new TraceConsoleOutput(new ConsoleOutput())
+        new TraceConsoleOutput(new ConsoleOutput()),
     )
     ->withInterceptors(
         new ArgumentsVerifyInterceptor(),

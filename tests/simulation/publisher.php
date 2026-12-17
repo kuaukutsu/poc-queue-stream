@@ -44,6 +44,6 @@ foreach (range(1, 100) as $item) {
             ],
         ),
         QueueContext::make($schema)
-            ->withTimeout(300)
+            ->withTimeout(300),
     );
 }

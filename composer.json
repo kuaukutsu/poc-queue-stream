@@ -23,6 +23,7 @@
   "require-dev": {
     "ext-pcntl": "*",
     "buggregator/trap": "^1.29",
+    "friendsofphp/php-cs-fixer": "^3.95",
     "infection/infection": "^0.35.15",
     "llm/skills": "^1.23",
     "php-di/php-di": "^7.0",

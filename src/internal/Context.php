@@ -4,24 +4,24 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\internal;
 
-use Closure;
-use Throwable;
-use Amp\Future;
 use Amp\Cancellation;
 use Amp\CancelledException;
-use Revolt\EventLoop;
-use kuaukutsu\queue\core\SchemaInterface;
-use kuaukutsu\poc\queue\stream\event\Event;
-use kuaukutsu\poc\queue\stream\event\EventInterface;
-use kuaukutsu\poc\queue\stream\event\EventDispatcher;
-use kuaukutsu\poc\queue\stream\event\MessageAckEvent;
+use Amp\Future;
+use Closure;
 use kuaukutsu\poc\queue\stream\event\CallbackEvent;
+use kuaukutsu\poc\queue\stream\event\Event;
+use kuaukutsu\poc\queue\stream\event\EventDispatcher;
+use kuaukutsu\poc\queue\stream\event\EventInterface;
+use kuaukutsu\poc\queue\stream\event\MessageAckEvent;
 use kuaukutsu\poc\queue\stream\event\StreamFailureReason;
 use kuaukutsu\poc\queue\stream\event\StreamOperation;
 use kuaukutsu\poc\queue\stream\event\StreamOperationFailedEvent;
 use kuaukutsu\poc\queue\stream\event\SystemExceptionEvent;
 use kuaukutsu\poc\queue\stream\internal\stream\RedisConsume;
 use kuaukutsu\poc\queue\stream\internal\stream\RedisString;
+use kuaukutsu\queue\core\SchemaInterface;
+use Revolt\EventLoop;
+use Throwable;
 
 use function Amp\Future\await;
 
@@ -61,7 +61,7 @@ final class Context
         EventLoop::defer(
             static function () use ($fn, $name, $event): void {
                 $fn($name, $event);
-            }
+            },
         );
     }
 
@@ -112,10 +112,12 @@ final class Context
         if ($ids !== []) {
             $requested = count(array_unique($ids));
             $remainingIds = array_slice($ids, 1);
+
             try {
                 $acknowledged = $this->streamGroup->ack($ids[0], ...$remainingIds);
             } catch (Throwable $exception) {
                 $this->reportStreamFailure(StreamOperation::XAck, StreamFailureReason::Exception, $requested);
+
                 throw $exception;
             }
 
@@ -171,6 +173,7 @@ final class Context
                 return $operation();
             } catch (Throwable $exception) {
                 $this->reportStreamFailure($command, StreamFailureReason::Exception);
+
                 throw $exception;
             }
         });

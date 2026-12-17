@@ -15,6 +15,7 @@ codex: _codex_volume_create agent-vpn-check agent_secrets ## codex
 	rc=0; \
 	docker run --init --rm -it \
 	  -u "$(USER)" \
+	  --security-opt seccomp=unconfined \
 	  --network "container:$(AGENT_VPN_CONTAINER)" \
 	  --mount "type=bind,src=$(AGENT_VPN_RESOLVE_CONF),dst=/etc/resolv.conf,readonly" \
 	  --tmpfs "/home/developer/.docker:uid=$(USER),gid=$(USER),mode=0700" \

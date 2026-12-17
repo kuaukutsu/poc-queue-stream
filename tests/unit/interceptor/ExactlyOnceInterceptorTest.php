@@ -70,8 +70,7 @@ final class ExactlyOnceInterceptorTest
      */
     private function recordingHandler(array &$handled): HandlerInterface
     {
-        return new class ($handled) implements HandlerInterface
-        {
+        return new class ($handled) implements HandlerInterface {
             /**
              * @param list<QueueMessage> $handled
              */

@@ -47,13 +47,13 @@ final readonly class RedisPublish
                 '~',
                 $maxlen,
                 '*',
-                ...$this->preparePayload($payload)
+                ...$this->preparePayload($payload),
             )
             : $this->client->execute(
                 'XADD',
                 $this->key,
                 '*',
-                ...$this->preparePayload($payload)
+                ...$this->preparePayload($payload),
             );
 
         if (is_string($identity) && $identity !== '') {

@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\internal\workflow;
 
-use Closure;
-use Throwable;
 use Amp\CancelledException;
 use Amp\TimeoutCancellation;
-use kuaukutsu\queue\core\handler\HandlerInterface;
-use kuaukutsu\queue\core\QueueMessage;
+use Closure;
 use kuaukutsu\poc\queue\stream\event\AttemptOutcome;
 use kuaukutsu\poc\queue\stream\event\Event;
 use kuaukutsu\poc\queue\stream\event\MessageAttemptFinishedEvent;
@@ -17,6 +14,9 @@ use kuaukutsu\poc\queue\stream\event\MessageAttemptStartedEvent;
 use kuaukutsu\poc\queue\stream\exception\WorkflowException;
 use kuaukutsu\poc\queue\stream\internal\Context;
 use kuaukutsu\poc\queue\stream\internal\Payload;
+use kuaukutsu\queue\core\handler\HandlerInterface;
+use kuaukutsu\queue\core\QueueMessage;
+use Throwable;
 
 use function Amp\async;
 
@@ -132,6 +132,7 @@ final readonly class TaskHandler
     {
         if (is_callable($this->catch)) {
             async($this->catch, $message, $throwable);
+
             return true;
         }
 
@@ -159,7 +160,7 @@ final readonly class TaskHandler
             ): void {
                 $handle($context, $identity, $payload, $exception);
                 $context->done($callbackId);
-            }
+            },
         );
     }
 }

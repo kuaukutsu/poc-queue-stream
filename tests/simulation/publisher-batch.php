@@ -35,5 +35,5 @@ $publisher = $builder->buildPublisher();
 $publisher->pushBatch(
     $schema,
     $batch,
-    QueueContext::make($schema)
+    QueueContext::make($schema),
 );
