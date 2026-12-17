@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\tests\stub;
 
-use Override;
 use kuaukutsu\queue\core\QueueContext;
 use kuaukutsu\queue\core\TaskInterface;
+use Override;
 
 final readonly class QueueHandlerStub implements TaskInterface
 {

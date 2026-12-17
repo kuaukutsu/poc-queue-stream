@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream;
 
-use Override;
-use Throwable;
 use Amp\Redis\RedisClient;
+use kuaukutsu\poc\queue\stream\internal\Payload;
+use kuaukutsu\poc\queue\stream\internal\stream\RedisPublish;
+use kuaukutsu\poc\queue\stream\internal\stream\RedisString;
 use kuaukutsu\queue\core\exception\QueuePublishException;
 use kuaukutsu\queue\core\PublisherInterface;
 use kuaukutsu\queue\core\QueueContext;
 use kuaukutsu\queue\core\QueueMessage;
 use kuaukutsu\queue\core\QueueTask;
 use kuaukutsu\queue\core\SchemaInterface;
-use kuaukutsu\poc\queue\stream\internal\stream\RedisPublish;
-use kuaukutsu\poc\queue\stream\internal\stream\RedisString;
-use kuaukutsu\poc\queue\stream\internal\Payload;
+use Override;
+use Throwable;
 
 use function Amp\async;
 use function Amp\Future\await;
@@ -44,6 +44,7 @@ final readonly class Publisher implements PublisherInterface
             $stream->add(Payload::fromTask($task)->toArray());
         } catch (Throwable $exception) {
             $string->del($task->getUuid());
+
             throw new QueuePublishException($schema, $exception);
         }
 

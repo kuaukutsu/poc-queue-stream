@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\internal\stream;
 
-use Throwable;
 use Amp\Redis\Command\Option\SetOptions;
 use Amp\Redis\RedisClient;
 use kuaukutsu\queue\core\SchemaInterface;
+use Throwable;
 
 /**
  * @psalm-internal kuaukutsu\poc\queue\stream
@@ -28,6 +28,7 @@ final readonly class RedisString
     public function set(string $uuid, string $value, int $ttl = 600): bool
     {
         $options = new SetOptions();
+
         return $this->client->set($this->generateKey($uuid), $value, $options->withTtl($ttl));
     }
 
@@ -70,7 +71,7 @@ final readonly class RedisString
         try {
             return $this->client->delete(
                 $this->generateKey($uuid),
-                ...array_map($this->generateKey(...), $uuids)
+                ...array_map($this->generateKey(...), $uuids),
             );
         } catch (Throwable) {
             return 0;

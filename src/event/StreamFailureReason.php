@@ -10,6 +10,5 @@ namespace kuaukutsu\poc\queue\stream\event;
 enum StreamFailureReason: string
 {
     case Exception = 'exception';
-
     case AckMismatch = 'ack_mismatch';
 }

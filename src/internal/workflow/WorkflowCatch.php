@@ -6,9 +6,7 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\internal\workflow;
 
-use Throwable;
 use Amp\CancelledException;
-use kuaukutsu\queue\core\QueueMessage;
 use kuaukutsu\poc\queue\stream\event\DlqOutcome;
 use kuaukutsu\poc\queue\stream\event\DlqReason;
 use kuaukutsu\poc\queue\stream\event\Event;
@@ -16,9 +14,11 @@ use kuaukutsu\poc\queue\stream\event\MessageDLQWrittenEvent;
 use kuaukutsu\poc\queue\stream\event\MessageErrorEvent;
 use kuaukutsu\poc\queue\stream\event\SystemExceptionEvent;
 use kuaukutsu\poc\queue\stream\exception\WorkflowException;
-use kuaukutsu\poc\queue\stream\internal\stream\RedisConsume;
 use kuaukutsu\poc\queue\stream\internal\Context;
 use kuaukutsu\poc\queue\stream\internal\Payload;
+use kuaukutsu\poc\queue\stream\internal\stream\RedisConsume;
+use kuaukutsu\queue\core\QueueMessage;
+use Throwable;
 
 use function Amp\async;
 
@@ -49,6 +49,7 @@ final readonly class WorkflowCatch
             );
 
             $this->dlq($ctx, $identity, $payload, $exception->getMessage(), DlqReason::InvalidPayload);
+
             return;
         }
 
@@ -59,6 +60,7 @@ final readonly class WorkflowCatch
             );
 
             $this->dlq($ctx, $identity, $payload, $exception->getMessage(), DlqReason::Timeout);
+
             return;
         }
 
@@ -69,6 +71,7 @@ final readonly class WorkflowCatch
             );
 
             $this->dlq($ctx, $identity, $payload, $exception->getMessage(), DlqReason::HandlerError);
+
             return;
         }
 
@@ -93,6 +96,7 @@ final readonly class WorkflowCatch
 
             $ctx->setAck($identity, $payload->uuid);
             $ctx->sendAck();
+
             return;
         }
 
@@ -102,6 +106,7 @@ final readonly class WorkflowCatch
     private function dlq(Context $ctx, string $identity, Payload $payload, string $reason, DlqReason $category): void
     {
         $outcome = DlqOutcome::Error;
+
         try {
             $dlqIdentity = $this->stream->addDLQ(
                 [
@@ -157,7 +162,7 @@ final readonly class WorkflowCatch
                 QueueMessage::makeMessage(
                     $queueMessage->task,
                     $queueMessage->context->incrAttempt(++$currentAttempt),
-                )
+                ),
             );
         } catch (Throwable $exception) {
             $ctx->trigger(
@@ -180,6 +185,7 @@ final readonly class WorkflowCatch
             /** @var non-empty-string $identity */
             try {
                 $pending = $command->pending($identity);
+
                 return max(1, $pending['deliveryCount']);
             } catch (Throwable $exception) {
                 $ctx->trigger(

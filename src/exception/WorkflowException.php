@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\exception;
 
-use Throwable;
 use RuntimeException;
+use Throwable;
 
 final class WorkflowException extends RuntimeException
 {

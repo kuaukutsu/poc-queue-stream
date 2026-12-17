@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream;
 
-use Closure;
-use Override;
-use Throwable;
 use Amp\Redis\RedisConfig;
 use Amp\Redis\RedisException;
+use Closure;
+use kuaukutsu\poc\queue\stream\event\EventDispatcher;
+use kuaukutsu\poc\queue\stream\event\EventSubscriberInterface;
+use kuaukutsu\queue\core\BuilderInterface;
 use kuaukutsu\queue\core\handler\FactoryInterface;
 use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\handler\Pipeline;
 use kuaukutsu\queue\core\interceptor\InterceptorInterface;
-use kuaukutsu\queue\core\BuilderInterface;
-use kuaukutsu\poc\queue\stream\event\EventDispatcher;
-use kuaukutsu\poc\queue\stream\event\EventSubscriberInterface;
+use Override;
+use Throwable;
 
 use function Amp\Redis\createRedisClient;
 
@@ -60,6 +60,7 @@ final class Builder implements BuilderInterface
     {
         $clone = clone $this;
         $clone->config = $config;
+
         return $clone;
     }
 
@@ -67,6 +68,7 @@ final class Builder implements BuilderInterface
     {
         $clone = clone $this;
         $clone->options = $options;
+
         return $clone;
     }
 
@@ -74,6 +76,7 @@ final class Builder implements BuilderInterface
     {
         $clone = clone $this;
         $clone->eventSubscribers = $subscribers;
+
         return $clone;
     }
 
@@ -82,6 +85,7 @@ final class Builder implements BuilderInterface
     {
         $clone = clone $this;
         $clone->catch = $catch;
+
         return $clone;
     }
 
@@ -90,6 +94,7 @@ final class Builder implements BuilderInterface
     {
         $clone = clone $this;
         $clone->handler = $this->handler->withInterceptors(...$interceptor);
+
         return $clone;
     }
 

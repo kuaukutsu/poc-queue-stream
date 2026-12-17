@@ -43,8 +43,7 @@ final class ScriptedRedisLink implements RedisLink
             throw $response;
         }
 
-        return new class ($response) implements RedisResponse
-        {
+        return new class ($response) implements RedisResponse {
             /**
              * @param int|string|list<mixed>|null $value
              */

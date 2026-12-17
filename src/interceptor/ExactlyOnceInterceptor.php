@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\interceptor;
 
-use Override;
-use Amp\Redis\RedisClient;
 use Amp\Redis\Command\Option\SetOptions;
+use Amp\Redis\RedisClient;
 use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\interceptor\InterceptorInterface;
 use kuaukutsu\queue\core\QueueMessage;
+use Override;
 
 /**
  * @api

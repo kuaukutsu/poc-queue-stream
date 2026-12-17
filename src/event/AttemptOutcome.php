@@ -10,10 +10,7 @@ namespace kuaukutsu\poc\queue\stream\event;
 enum AttemptOutcome: string
 {
     case Returned = 'returned';
-
     case Error = 'error';
-
     case Timeout = 'timeout';
-
     case InvalidPayload = 'invalid_payload';
 }

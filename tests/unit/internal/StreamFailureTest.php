@@ -249,6 +249,7 @@ final class StreamFailureTest
 
         if ($operation === 'XREADGROUP') {
             (new WorkflowMain($action, $stream))($context, $claim, $catch);
+
             return;
         }
 

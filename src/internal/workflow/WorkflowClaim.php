@@ -7,13 +7,13 @@ declare(strict_types=1);
 namespace kuaukutsu\poc\queue\stream\internal\workflow;
 
 use Closure;
-use Throwable;
 use kuaukutsu\poc\queue\stream\event\Event;
 use kuaukutsu\poc\queue\stream\event\MessagesRedeliveredEvent;
 use kuaukutsu\poc\queue\stream\event\StreamOperation;
-use kuaukutsu\poc\queue\stream\internal\stream\RedisConsume;
 use kuaukutsu\poc\queue\stream\internal\Context;
 use kuaukutsu\poc\queue\stream\internal\Payload;
+use kuaukutsu\poc\queue\stream\internal\stream\RedisConsume;
+use Throwable;
 
 use function Amp\async;
 

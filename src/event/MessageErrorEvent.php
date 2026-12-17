@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace kuaukutsu\poc\queue\stream\event;
 
+use kuaukutsu\poc\queue\stream\internal\Payload;
 use Override;
 use Throwable;
-use kuaukutsu\poc\queue\stream\internal\Payload;
 
 final readonly class MessageErrorEvent implements EventInterface
 {

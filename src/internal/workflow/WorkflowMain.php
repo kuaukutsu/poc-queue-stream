@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace kuaukutsu\poc\queue\stream\internal\workflow;
 
 use Closure;
-use Throwable;
 use kuaukutsu\poc\queue\stream\event\StreamOperation;
-use kuaukutsu\poc\queue\stream\internal\stream\RedisConsume;
 use kuaukutsu\poc\queue\stream\internal\Context;
 use kuaukutsu\poc\queue\stream\internal\Payload;
+use kuaukutsu\poc\queue\stream\internal\stream\RedisConsume;
+use Throwable;
 
 use function Amp\async;
 
@@ -62,6 +62,7 @@ final readonly class WorkflowMain
 
             if ($list === []) {
                 $this->autoclaim($ctx, $claim, $catch, $lastAction);
+
                 continue;
             }
 
@@ -77,7 +78,7 @@ final readonly class WorkflowMain
                 static function (string $callbackId) use ($claim, $ctx, $catch): void {
                     $claim($ctx, $catch);
                     $ctx->done($callbackId);
-                }
+                },
             );
 
             $lastAction = time();

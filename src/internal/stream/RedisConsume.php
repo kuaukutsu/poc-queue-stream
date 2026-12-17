@@ -8,9 +8,9 @@ use Amp\ForbidCloning;
 use Amp\ForbidSerialization;
 use Amp\Redis\Protocol\QueryException;
 use Amp\Redis\RedisClient;
+use kuaukutsu\poc\queue\stream\StreamOptions;
 use kuaukutsu\queue\core\exception\QueueConsumeException;
 use kuaukutsu\queue\core\SchemaInterface;
-use kuaukutsu\poc\queue\stream\StreamOptions;
 
 /**
  * @psalm-internal kuaukutsu\poc\queue\stream
@@ -77,7 +77,7 @@ final readonly class RedisConsume
             'XADD',
             $key,
             '*',
-            ...$this->preparePayload($payload)
+            ...$this->preparePayload($payload),
         );
 
         if (is_string($identity) && $identity !== '') {

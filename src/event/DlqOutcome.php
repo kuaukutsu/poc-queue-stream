@@ -10,6 +10,5 @@ namespace kuaukutsu\poc\queue\stream\event;
 enum DlqOutcome: string
 {
     case Written = 'written';
-
     case Error = 'error';
 }
