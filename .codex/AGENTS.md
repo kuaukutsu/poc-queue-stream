@@ -67,7 +67,7 @@ When creating or refreshing a template, copy the name, description, and body (`d
 | Template | Model | Reasoning effort | Scope |
 |---|---|---|---|
 | `php_engineer` | `gpt-6.2-sol` | `high` | Implement production PHP within the assigned files and contracts. |
-| `test_testo_writer` | `gpt-6-luna` | `high` | Write and run focused Testo tests for existing behavior. |
+| `test_testo_writer` | `gpt-6.2-sol` | `high` | Write and run focused Testo tests for existing behavior. |
 | `test_testo_writer_tdd` | `gpt-6.2-sol` | `high` | Write and run failing Testo tests for the agreed behavior before implementation. |
 | `php_reviewer` | `gpt-6.3-astra` | `medium` | Review the specified diff read-only and report findings with file and line references. |
 

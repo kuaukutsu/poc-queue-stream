@@ -61,10 +61,12 @@
   },
   "scripts": {
     "check": [
+      "@phpfix",
       "@phpcs",
       "@psalm",
       "@phpstan"
     ],
+    "phpfix": "vendor/bin/php-cs-fixer fix",
     "phpcs": "vendor/bin/phpcs",
     "psalm": "vendor/bin/psalm --show-info --no-diff --no-cache",
     "phpstan": "vendor/bin/phpstan analyze -c phpstan.neon",
