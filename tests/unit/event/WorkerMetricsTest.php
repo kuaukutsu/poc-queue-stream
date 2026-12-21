@@ -47,6 +47,7 @@ use Revolt\EventLoop;
 use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\CoversNothing;
+use Testo\Data\DataProvider;
 use Testo\Test;
 use Throwable;
 
@@ -269,28 +270,81 @@ final class WorkerMetricsTest
         Assert::same(array_column($acks, 'identityList'), [[$id]]);
     }
 
-    public function mapsEventsToBoundedMetricAttributesAndPreservesZero(): void
-    {
+    /** @param list<array{string, int|float, array<string, string>}> $expected */
+    #[DataProvider('metricMappings')]
+    public function mapsEventsToBoundedMetricAttributesAndPreservesZero(
+        Event $name,
+        EventInterface $event,
+        array $expected,
+    ): void {
+        $routingKeys = ['high', 'low'];
+        $groups = ['workers', 'critical'];
         $samples = [];
         $subscriber = $this->exampleSubscriber(
             static function (string $name, int|float $value, array $attributes) use (&$samples): void {
                 $samples[] = [$name, $value, $attributes];
             },
-            ['high', 'low'],
-            ['workers', 'critical'],
+            $routingKeys,
+            $groups,
         );
         $dispatcher = new EventDispatcher([$subscriber]);
-        $dispatcher->trigger(Event::MessageAttemptStarted, new MessageAttemptStartedEvent('high', 'workers'));
-        $dispatcher->trigger(
+
+        $dispatcher->trigger($name, $event);
+
+        Assert::same($samples, $expected);
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     Event,
+     *     EventInterface,
+     *     list<array{string, int|float, array<string, string>}>
+     * }>
+     */
+    public static function metricMappings(): iterable
+    {
+        $both = ['routing_key' => 'high', 'group' => 'workers'];
+
+        yield 'attempt started with allowed routing key and group' => [
+            Event::MessageAttemptStarted,
+            new MessageAttemptStartedEvent('high', 'workers'),
+            [['queue.attempts.in_flight', 1, $both]],
+        ];
+        yield 'attempt finished preserves float zero and integer zero' => [
             Event::MessageAttemptFinished,
             new MessageAttemptFinishedEvent('high', 'workers', AttemptOutcome::Returned, 0.125, 0.0, 0),
-        );
-        $dispatcher->trigger(Event::MessagesRedelivered, new MessagesRedeliveredEvent('high', 'workers', 3));
-        $dispatcher->trigger(
+            [
+                ['queue.attempts.in_flight', -1, $both],
+                ['queue.attempts', 1, $both + ['outcome' => 'returned']],
+                ['queue.attempt.duration', 0.125, $both + ['outcome' => 'returned']],
+                ['queue.wait', 0.0, $both],
+                ['queue.attempt.number', 0, $both + ['outcome' => 'returned']],
+            ],
+        ];
+        yield 'attempt finished omits null measurements and unknown routing key' => [
+            Event::MessageAttemptFinished,
+            new MessageAttemptFinishedEvent('unknown', 'workers', AttemptOutcome::Timeout, 0.25, null, null),
+            [
+                ['queue.attempts.in_flight', -1, ['group' => 'workers']],
+                ['queue.attempts', 1, ['group' => 'workers', 'outcome' => 'timeout']],
+                ['queue.attempt.duration', 0.25, ['group' => 'workers', 'outcome' => 'timeout']],
+            ],
+        ];
+        yield 'redeliveries map count and allowed attributes' => [
+            Event::MessagesRedelivered,
+            new MessagesRedeliveredEvent('high', 'workers', 3),
+            [['queue.redeliveries', 3, $both]],
+        ];
+        yield 'dead letter write maps bounded outcome and reason' => [
             Event::MessageDLQWritten,
             new MessageDLQWrittenEvent('high', 'workers', DlqOutcome::Written, DlqReason::InvalidPayload),
-        );
-        $dispatcher->trigger(
+            [[
+                'queue.dlq.writes',
+                1,
+                $both + ['outcome' => 'written', 'reason' => 'invalid_payload'],
+            ]],
+        ];
+        yield 'operation failure maps bounded operation and reason' => [
             Event::StreamOperationFailed,
             new StreamOperationFailedEvent(
                 'high',
@@ -300,54 +354,27 @@ final class WorkerMetricsTest
                 2,
                 1,
             ),
-        );
-        $dispatcher->trigger(
-            Event::MessageAttemptStarted,
-            new MessageAttemptStartedEvent('tenant-123', 'group-456'),
-        );
-        $dispatcher->trigger(
-            Event::MessageAttemptStarted,
-            new MessageAttemptStartedEvent('low', 'group-456'),
-        );
-        $dispatcher->trigger(
-            Event::MessageAttemptStarted,
-            new MessageAttemptStartedEvent('tenant-123', 'critical'),
-        );
-
-        Assert::same($samples, [
-            ['queue.attempts.in_flight', 1, ['routing_key' => 'high', 'group' => 'workers']],
-            ['queue.attempts.in_flight', -1, ['routing_key' => 'high', 'group' => 'workers']],
-            ['queue.attempts', 1, ['routing_key' => 'high', 'group' => 'workers', 'outcome' => 'returned']],
-            ['queue.attempt.duration', 0.125, ['routing_key' => 'high', 'group' => 'workers', 'outcome' => 'returned']],
-            ['queue.wait', 0.0, ['routing_key' => 'high', 'group' => 'workers']],
-            ['queue.attempt.number', 0, ['routing_key' => 'high', 'group' => 'workers', 'outcome' => 'returned']],
-            ['queue.redeliveries', 3, ['routing_key' => 'high', 'group' => 'workers']],
-            [
-                'queue.dlq.writes',
-                1,
-                ['routing_key' => 'high', 'group' => 'workers', 'outcome' => 'written', 'reason' => 'invalid_payload'],
-            ],
-            [
+            [[
                 'queue.operation.failures',
                 1,
-                ['routing_key' => 'high', 'group' => 'workers', 'operation' => 'XACK', 'reason' => 'ack_mismatch'],
-            ],
-            ['queue.attempts.in_flight', 1, []],
-            ['queue.attempts.in_flight', 1, ['routing_key' => 'low']],
-            ['queue.attempts.in_flight', 1, ['group' => 'critical']],
-        ]);
-
-        $samples = [];
-        $dispatcher->trigger(
-            Event::MessageAttemptFinished,
-            new MessageAttemptFinishedEvent('unknown', 'workers', AttemptOutcome::Timeout, 0.25, null, null),
-        );
-
-        Assert::same($samples, [
-            ['queue.attempts.in_flight', -1, ['group' => 'workers']],
-            ['queue.attempts', 1, ['group' => 'workers', 'outcome' => 'timeout']],
-            ['queue.attempt.duration', 0.25, ['group' => 'workers', 'outcome' => 'timeout']],
-        ]);
+                $both + ['operation' => 'XACK', 'reason' => 'ack_mismatch'],
+            ]],
+        ];
+        yield 'unknown routing key and group are both filtered' => [
+            Event::MessageAttemptStarted,
+            new MessageAttemptStartedEvent('tenant-123', 'group-456'),
+            [['queue.attempts.in_flight', 1, []]],
+        ];
+        yield 'allowed routing key is retained without an unknown group' => [
+            Event::MessageAttemptStarted,
+            new MessageAttemptStartedEvent('low', 'group-456'),
+            [['queue.attempts.in_flight', 1, ['routing_key' => 'low']]],
+        ];
+        yield 'allowed group is retained without an unknown routing key' => [
+            Event::MessageAttemptStarted,
+            new MessageAttemptStartedEvent('tenant-123', 'critical'),
+            [['queue.attempts.in_flight', 1, ['group' => 'critical']]],
+        ];
     }
 
     /**

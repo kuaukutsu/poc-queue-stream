@@ -9,6 +9,7 @@ use kuaukutsu\poc\queue\stream\tests\stub\QueueHandlerStub;
 use kuaukutsu\queue\core\QueueTask;
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Data\DataSet;
 use Testo\Test;
 
 #[Test]
@@ -24,31 +25,27 @@ final class PayloadTest
         Assert::same($payload->toArray(), ['uuid' => $task->getUuid(), 'target' => QueueHandlerStub::class]);
     }
 
-    public function readsFieldsInAnyOrder(): void
+    #[DataSet(
+        [['target', 'Job', 'extra', 'ignored', 'uuid', 'task-1'], ['uuid' => 'task-1', 'target' => 'Job']],
+        'fields appear in any order and unknown fields are ignored',
+    )]
+    #[DataSet([[], ['uuid' => 'unknown', 'target' => 'unknown']], 'missing fields use defaults')]
+    #[DataSet(
+        [['uuid', 'task-1', 'target'], ['uuid' => 'task-1', 'target' => 'unknown']],
+        'trailing field without a value is ignored',
+    )]
+    #[DataSet(
+        [['uuid', 'old', 'uuid', 'new', 'target', 'Job'], ['uuid' => 'new', 'target' => 'Job']],
+        'last duplicate field value wins',
+    )]
+    /**
+     * @param list<string> $fields
+     * @param array{uuid: string, target: string} $expected
+     */
+    public function readsPayloadFields(array $fields, array $expected): void
     {
-        $payload = Payload::fromPayload(['target', 'Job', 'extra', 'ignored', 'uuid', 'task-1']);
+        $payload = Payload::fromPayload(array_values($fields));
 
-        Assert::same($payload->toArray(), ['uuid' => 'task-1', 'target' => 'Job']);
-    }
-
-    public function defaultsMissingFields(): void
-    {
-        $payload = Payload::fromPayload([]);
-
-        Assert::same($payload->toArray(), ['uuid' => 'unknown', 'target' => 'unknown']);
-    }
-
-    public function ignoresTrailingFieldWithoutValue(): void
-    {
-        $payload = Payload::fromPayload(['uuid', 'task-1', 'target']);
-
-        Assert::same($payload->toArray(), ['uuid' => 'task-1', 'target' => 'unknown']);
-    }
-
-    public function usesLastValueForDuplicateField(): void
-    {
-        $payload = Payload::fromPayload(['uuid', 'old', 'uuid', 'new', 'target', 'Job']);
-
-        Assert::same($payload->toArray(), ['uuid' => 'new', 'target' => 'Job']);
+        Assert::same($payload->toArray(), $expected);
     }
 }

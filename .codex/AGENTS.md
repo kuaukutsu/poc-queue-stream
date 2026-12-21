@@ -37,6 +37,11 @@ Do not commit credentials or populated local environment files. Keep secrets in 
 - Before delegating PHP test writing, check which test frameworks are installed in the project. If only PHPUnit is installed, use `test_phpunit_writer`. If only Testo is installed, use the Testo template that matches the workflow below. If both are installed or neither is installed, ask the user which framework to use before delegating.
 - When using Testo, prefer TDD for new features. Start with `test_testo_writer_tdd` to write and verify a failing test for the agreed behavior. Delegate implementation to `php_engineer` and rerun the same test afterward. Use `test_testo_writer` when adding tests to existing behavior outside TDD.
 
+## Fleet Orchestrator Delivery
+
+- The orchestrator completes fleet work that changes the repository by opening the pull requests and reporting their links and verification status.
+- Use one pull request for changes that need to be reviewed and merged together. Open separate pull requests for subtasks that can be reviewed and merged independently.
+
 ## Fleet Orchestrator Pause
 
 - Pause the fleet when the orchestrator or any worker receives a usage notice showing 15% or less remaining in the current five-hour limit. Stop dispatching assignments and starting new checks.
@@ -67,7 +72,7 @@ When creating or refreshing a template, copy the name, description, and body (`d
 | Template | Model | Reasoning effort | Scope |
 |---|---|---|---|
 | `php_engineer` | `gpt-6.2-sol` | `high` | Implement production PHP within the assigned files and contracts. |
-| `test_testo_writer` | `gpt-6-luna` | `high` | Write and run focused Testo tests for existing behavior. |
+| `test_testo_writer` | `gpt-6.2-sol` | `high` | Write and run focused Testo tests for existing behavior. |
 | `test_testo_writer_tdd` | `gpt-6.2-sol` | `high` | Write and run failing Testo tests for the agreed behavior before implementation. |
 | `php_reviewer` | `gpt-6.3-astra` | `medium` | Review the specified diff read-only and report findings with file and line references. |
 

@@ -6,6 +6,7 @@ namespace kuaukutsu\poc\queue\stream\tests\unit\internal\workflow;
 
 use Amp\CancelledException;
 use Amp\DeferredFuture;
+use Amp\Redis\Connection\RedisLink;
 use Amp\Redis\RedisClient;
 use Closure;
 use InvalidArgumentException;
@@ -30,6 +31,7 @@ use kuaukutsu\poc\queue\stream\tests\stub\QueueHandlerStub;
 use kuaukutsu\poc\queue\stream\tests\stub\QueueSchemaStub;
 use kuaukutsu\poc\queue\stream\tests\unit\support\RecordingSubscriber;
 use kuaukutsu\poc\queue\stream\tests\unit\support\ScriptedRedisLink;
+use kuaukutsu\poc\queue\stream\tests\unit\support\YieldingRedisLink;
 use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\interceptor\InterceptorInterface;
 use kuaukutsu\queue\core\QueueContext;
@@ -181,7 +183,8 @@ final class TaskHandlerTest
         $payload = Payload::fromTask($task);
         $data = QueueMessage::makeMessage($task, QueueContext::make(QueueSchemaStub::high));
         $subscriber = $this->attemptSubscriber();
-        $context = $this->context(new ScriptedRedisLink([$data]), $subscriber);
+        $link = new YieldingRedisLink(new ScriptedRedisLink([$data]), 0.01);
+        $context = $this->context($link, $subscriber);
         /** @var DeferredFuture<float> $handlerElapsed */
         $handlerElapsed = new DeferredFuture();
         $handler = new TaskHandler(
@@ -196,15 +199,18 @@ final class TaskHandlerTest
         };
 
         $started = hrtime(true);
-        $handler->run($context, '1000-0', $payload, $catch, false);
+        async($handler->run(...), $context, '1000-0', $payload, $catch, false)->await();
         $attemptElapsed = (hrtime(true) - $started) / 1e9;
         EventLoop::run();
 
         // Allow for rounding when hrtime() returns floating-point clock readings.
         $tolerance = 0.000001;
         Assert::true($handlerElapsed->isComplete());
+        Assert::float($link->getElapsedSeconds())->greaterThanOrEqual(0.01);
         Assert::float($this->finishedAttempt($subscriber)->durationSeconds)
-            ->greaterThanOrEqual($handlerElapsed->getFuture()->await() - $tolerance)
+            ->greaterThanOrEqual(
+                $link->getElapsedSeconds() + $handlerElapsed->getFuture()->await() - $tolerance,
+            )
             ->lessThanOrEqual($attemptElapsed + $tolerance);
     }
 
@@ -247,57 +253,43 @@ final class TaskHandlerTest
     }
 
     /**
-     * @param ?Closure(QueueMessage, Throwable): void $handle
+     * @param 'return'|'duplicate'|'swallow'|'throw' $handlerPath
      */
-    #[DataProvider('attemptPaths')]
-    public function finishesOncePerPath(
-        string $reply,
-        ?Closure $handle,
-        AttemptOutcome $outcome,
-        ?bool $ack,
-        bool $withCatch = false,
+    #[DataProvider('handlerPaths')]
+    public function finishesAttemptOnceForHandlerPath(
+        string $handlerPath,
+        bool $cancellation,
+        AttemptOutcome $expectedOutcome,
+        bool $expectedAck,
+        bool $expectedRouting,
+        bool $withCatch,
     ): void {
-        $failure = $outcome === AttemptOutcome::Timeout && $handle !== null
-            ? new CancelledException()
-            : new RuntimeException();
         $task = new QueueTask(QueueHandlerStub::class);
-        $queueContext = QueueContext::make(QueueSchemaStub::high)->incrAttempt(3);
-        $gate = $handle === null ? new DeferredFuture() : null;
-        if ($gate !== null) {
-            $queueContext = $queueContext->withTimeout(1);
-        }
-
-        $response = match ($reply) {
-            'message' => QueueMessage::makeMessage($task, $queueContext),
-            'missing' => null,
-            'empty' => '',
-            'corrupted' => extension_loaded('igbinary') ? igbinary_serialize([null, null]) : serialize([null, null]),
-            'get error' => $failure,
-            default => throw new RuntimeException(),
-        };
+        $message = QueueMessage::makeMessage(
+            $task,
+            QueueContext::make(QueueSchemaStub::high)->incrAttempt(3),
+        );
+        $failure = $cancellation ? new CancelledException() : new RuntimeException();
+        $link = new ScriptedRedisLink([$message]);
         $subscriber = $this->attemptSubscriber();
-        $link = new ScriptedRedisLink([$response]);
         $context = $this->context($link, $subscriber);
         $caught = [];
         $routed = [];
-        $handlerFinished = new DeferredFuture();
         $handler = new TaskHandler(
-            self::handler(static function (QueueMessage $message) use (
-                $handle,
-                $failure,
-                $gate,
-                $handlerFinished,
-            ): void {
-                if ($gate !== null) {
-                    $gate->getFuture()->await();
-                } elseif ($handle !== null) {
-                    $handle($message, $failure);
-                }
-
-                $handlerFinished->complete();
+            self::handler(static function (QueueMessage $message) use ($handlerPath, $failure): void {
+                match ($handlerPath) {
+                    'return' => null,
+                    'duplicate' => (new ExactlyOnceInterceptor(
+                        new RedisClient(new ScriptedRedisLink([null])),
+                    ))->intercept($message, self::handler(static function (): never {
+                        throw new RuntimeException();
+                    })),
+                    'swallow' => self::swallow($failure),
+                    'throw' => throw $failure,
+                };
             }),
-            $withCatch ? static function (?string $message, Throwable $error) use (&$caught): void {
-                $caught[] = [$message, $error];
+            $withCatch ? static function (?string $storedMessage, Throwable $error) use (&$caught): void {
+                $caught[] = [$storedMessage, $error];
             } : null,
         );
         $payload = Payload::fromTask($task);
@@ -310,103 +302,190 @@ final class TaskHandlerTest
             $routed[] = $error;
         };
 
+        $ack = $handler->run($context, '1000-0', $payload, $catch, false);
+        EventLoop::run();
+
+        Assert::same($ack, $expectedAck);
+        $finished = $this->finishedAttempt($subscriber);
+        Assert::same($finished->outcome, $expectedOutcome);
+        Assert::same($routed, $expectedRouting ? [$failure] : []);
+        Assert::same($caught, $withCatch ? [[$message, $failure]] : []);
+        Assert::same(array_column($link->calls(), 0), ['get']);
+        Assert::same($finished->attempt, 3);
+    }
+
+    /** @return iterable<string, array{string, bool, AttemptOutcome, bool, bool, bool}> */
+    public static function handlerPaths(): iterable
+    {
+        yield 'normal return' => ['return', false, AttemptOutcome::Returned, true, false, false];
+        yield 'duplicate skipped' => ['duplicate', false, AttemptOutcome::Returned, true, false, false];
+        yield 'exception swallowed inside the chain' => [
+            'swallow', false, AttemptOutcome::Returned, true, false, false,
+        ];
+        yield 'handler exception' => ['throw', false, AttemptOutcome::Error, false, true, false];
+        yield 'handler exception with catch' => ['throw', false, AttemptOutcome::Error, true, false, true];
+        yield 'handler cancellation without a timeout' => ['throw', true, AttemptOutcome::Timeout, true, true, false];
+    }
+
+    #[DataSet([null], 'missing payload')]
+    #[DataSet([''], 'empty payload')]
+    public function routesMissingOrEmptyPayloadOnce(?string $response): void
+    {
+        $task = new QueueTask(QueueHandlerStub::class);
+        $link = new ScriptedRedisLink([$response]);
+        $subscriber = $this->attemptSubscriber();
+        $context = $this->context($link, $subscriber);
+        $routed = [];
+        $handler = new TaskHandler(self::handler(static function (): void {
+        }), null);
+        $payload = Payload::fromTask($task);
+        $catch = static function (
+            Context $context,
+            string $id,
+            Payload $payload,
+            Throwable $error,
+        ) use (&$routed): void {
+            $routed[] = $error;
+        };
+
+        $ack = $handler->run($context, '1000-0', $payload, $catch, false);
+        EventLoop::run();
+
+        Assert::true($ack);
+        $finished = $this->finishedAttempt($subscriber);
+        Assert::same($finished->outcome, AttemptOutcome::InvalidPayload);
+        Assert::same($finished->attempt, null);
+        Assert::count($routed, 1);
+        Assert::instanceOf($routed[0], WorkflowException::class);
+        Assert::same(array_column($link->calls(), 0), ['get']);
+    }
+
+    public function wrapsCorruptedPayloadFailureAsPrevious(): void
+    {
+        $task = new QueueTask(QueueHandlerStub::class);
+        $corrupted = extension_loaded('igbinary')
+            ? igbinary_serialize([null, null])
+            : serialize([null, null]);
+        $link = new ScriptedRedisLink([$corrupted]);
+        $subscriber = $this->attemptSubscriber();
+        $context = $this->context($link, $subscriber);
+        $routed = [];
+        $handler = new TaskHandler(self::handler(static function (): void {
+        }), null);
+        $payload = Payload::fromTask($task);
+        $catch = static function (
+            Context $context,
+            string $id,
+            Payload $payload,
+            Throwable $error,
+        ) use (&$routed): void {
+            $routed[] = $error;
+        };
+
+        $ack = $handler->run($context, '1000-0', $payload, $catch, false);
+        EventLoop::run();
+
+        Assert::true($ack);
+        $finished = $this->finishedAttempt($subscriber);
+        Assert::same($finished->outcome, AttemptOutcome::InvalidPayload);
+        Assert::same($finished->attempt, null);
+        Assert::count($routed, 1);
+        Assert::instanceOf($routed[0], WorkflowException::class);
+        Assert::instanceOf($routed[0]->getPrevious(), InvalidArgumentException::class);
+        Assert::same(array_column($link->calls(), 0), ['get']);
+    }
+
+    public function propagatesPayloadLoadFailureByIdentity(): void
+    {
+        $task = new QueueTask(QueueHandlerStub::class);
+        $failure = new RuntimeException();
+        $link = new ScriptedRedisLink([$failure]);
+        $subscriber = $this->attemptSubscriber();
+        $context = $this->context($link, $subscriber);
+        $caught = [];
+        $routed = [];
+        $handler = new TaskHandler(
+            self::handler(static function (): void {
+            }),
+            static function (?string $message, Throwable $error) use (&$caught): void {
+                $caught[] = [$message, $error];
+            },
+        );
+        $payload = Payload::fromTask($task);
+        $catch = static function (
+            Context $context,
+            string $id,
+            Payload $payload,
+            Throwable $error,
+        ) use (&$routed): void {
+            $routed[] = $error;
+        };
+
+        $result = async($handler->run(...), $context, '1000-0', $payload, $catch, false)
+            ->catch(static fn(Throwable $error): Throwable => $error)
+            ->await();
+        EventLoop::run();
+
+        Assert::same($result, $failure);
+        $finished = $this->finishedAttempt($subscriber);
+        Assert::same($finished->outcome, AttemptOutcome::Error);
+        Assert::same($finished->attempt, null);
+        Assert::same($caught, []);
+        Assert::same($routed, []);
+        Assert::same(array_column($link->calls(), 0), ['get']);
+    }
+
+    public function emitsTimedOutAttemptWhileHandlerIsPending(): void
+    {
+        $task = new QueueTask(QueueHandlerStub::class);
+        $message = QueueMessage::makeMessage(
+            $task,
+            QueueContext::make(QueueSchemaStub::high)->withTimeout(1)->incrAttempt(3),
+        );
+        $link = new ScriptedRedisLink([$message]);
+        $subscriber = $this->attemptSubscriber();
+        $context = $this->context($link, $subscriber);
+        $routed = [];
+        $gate = new DeferredFuture();
+        $handlerFinished = new DeferredFuture();
+        $handler = new TaskHandler(self::handler(static function () use ($gate, $handlerFinished): void {
+            $gate->getFuture()->await();
+            $handlerFinished->complete();
+        }), null);
+        $payload = Payload::fromTask($task);
+        $catch = static function (
+            Context $context,
+            string $id,
+            Payload $payload,
+            Throwable $error,
+        ) use (&$routed): void {
+            $routed[] = $error;
+        };
         // Amp's timeout is unreferenced; the watchdog keeps the loop alive and bounds the wait.
-        $watchdog = $gate === null ? null : EventLoop::delay(5, static fn() => $gate->complete());
+        $watchdog = EventLoop::delay(5, static fn() => $gate->complete());
 
         try {
-            // Capture GET failures so identity and emitted events can both be checked.
-            $result = async($handler->run(...), $context, '1000-0', $payload, $catch, false)
-                ->catch(static fn(Throwable $error): Throwable => $error)
-                ->await();
+            $ack = async($handler->run(...), $context, '1000-0', $payload, $catch, false)->await();
         } finally {
-            if ($watchdog !== null) {
-                EventLoop::cancel($watchdog);
-            }
+            EventLoop::cancel($watchdog);
         }
 
         EventLoop::run();
         $eventsAtReturn = $subscriber->events();
         $finishedAtReturn = $handlerFinished->isComplete();
-        if ($gate !== null && !$gate->isComplete()) {
-            $gate->complete();
-            EventLoop::run();
-        }
+        $gate->complete();
+        EventLoop::run();
 
-        Assert::same($result, $ack ?? $failure);
+        Assert::true($ack);
+        Assert::false($finishedAtReturn);
+        Assert::true($handlerFinished->isComplete());
+        Assert::same($eventsAtReturn, $subscriber->events());
+        Assert::count($routed, 1);
+        Assert::instanceOf($routed[0], CancelledException::class);
         $finished = $this->finishedAttempt($subscriber);
-        Assert::same($finished->outcome, $outcome);
-        Assert::true($finished->durationSeconds >= 0);
-        Assert::same($finished->attempt, $reply === 'message' ? 3 : null);
+        Assert::same($finished->outcome, AttemptOutcome::Timeout);
+        Assert::same($finished->attempt, 3);
         Assert::same(array_column($link->calls(), 0), ['get']);
-        Assert::same($caught, $withCatch && $reply === 'message' ? [[$response, $failure]] : []);
-
-        if ($reply === 'corrupted') {
-            Assert::count($routed, 1);
-            Assert::instanceOf($routed[0], WorkflowException::class);
-            Assert::instanceOf($routed[0]->getPrevious(), InvalidArgumentException::class);
-        } elseif ($reply === 'empty' || $reply === 'missing') {
-            Assert::count($routed, 1);
-            Assert::instanceOf($routed[0], WorkflowException::class);
-        } elseif ($gate !== null) {
-            Assert::count($routed, 1);
-            Assert::instanceOf($routed[0], CancelledException::class);
-            Assert::false($finishedAtReturn);
-            Assert::true($handlerFinished->isComplete());
-            Assert::same($eventsAtReturn, $subscriber->events());
-        } else {
-            $expectsRouting = $ack === false || $failure instanceof CancelledException;
-            Assert::same($routed, $expectsRouting ? [$failure] : []);
-        }
-    }
-
-    /**
-     * @return iterable<string, array{string, ?Closure(QueueMessage, Throwable): void, AttemptOutcome, ?bool, 4?: bool}>
-     */
-    public static function attemptPaths(): iterable
-    {
-        $returns = static function (): void {
-        };
-        $throws = static function (QueueMessage $message, Throwable $failure): never {
-            throw $failure;
-        };
-
-        yield 'normal return' => ['message', $returns, AttemptOutcome::Returned, true];
-        yield 'duplicate skipped' => [
-            'message',
-            static function (QueueMessage $message): void {
-                $interceptor = new ExactlyOnceInterceptor(new RedisClient(new ScriptedRedisLink([null])));
-                $interceptor->intercept($message, self::handler(static function (): never {
-                    throw new RuntimeException();
-                }));
-            },
-            AttemptOutcome::Returned,
-            true,
-        ];
-        yield 'exception swallowed inside the chain' => [
-            'message',
-            static function (QueueMessage $message, Throwable $failure) use ($throws): void {
-                try {
-                    $throws($message, $failure);
-                } catch (RuntimeException) {
-                }
-            },
-            AttemptOutcome::Returned,
-            true,
-        ];
-        yield 'handler exception' => ['message', $throws, AttemptOutcome::Error, false];
-        yield 'handler exception with catch' => ['message', $throws, AttemptOutcome::Error, true, true];
-        yield 'handler cancellation without a timeout' => ['message', $throws, AttemptOutcome::Timeout, true];
-        yield 'wait canceled on timeout' => ['message', null, AttemptOutcome::Timeout, true];
-        yield 'empty payload' => ['empty', $throws, AttemptOutcome::InvalidPayload, true];
-        yield 'missing payload' => ['missing', $throws, AttemptOutcome::InvalidPayload, true];
-        yield 'corrupted payload' => ['corrupted', $throws, AttemptOutcome::InvalidPayload, true];
-        yield 'GET exception bypasses workflow and custom catch' => [
-            'get error',
-            $throws,
-            AttemptOutcome::Error,
-            null,
-            true,
-        ];
     }
 
     public function reportsZeroWaitAtTheEntryTimestamp(): void
@@ -475,11 +554,12 @@ final class TaskHandlerTest
         Assert::same($names, [Event::MessageAttemptStarted, Event::MessageAttemptFinished]);
         $finished = $events[1][1];
         Assert::instanceOf($finished, MessageAttemptFinishedEvent::class);
+        Assert::true($finished->durationSeconds >= 0);
 
         return $finished;
     }
 
-    private function context(ScriptedRedisLink $link, RecordingSubscriber $subscriber): Context
+    private function context(RedisLink $link, RecordingSubscriber $subscriber): Context
     {
         $client = new RedisClient($link);
         $schema = QueueSchemaStub::high;
@@ -492,6 +572,14 @@ final class TaskHandlerTest
             new EventDispatcher([$subscriber]),
             $options->groupName,
         );
+    }
+
+    private static function swallow(Throwable $failure): void
+    {
+        try {
+            throw $failure;
+        } catch (RuntimeException) {
+        }
     }
 
     /**
