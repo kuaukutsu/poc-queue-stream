@@ -17,18 +17,13 @@ RUN <<EOF
     fi
 EOF
 
-FROM build AS cli
-
-USER $UID
-WORKDIR $WORKDIR
-
+# composer
+COPY --from=composer:latest --link /usr/bin/composer /usr/bin/composer
 RUN <<EOF
-  git config --global user.name "Dmitriy Krivopalov"
-  git config --global user.email "dimarik82@gmail.com"
+    mkdir /var/.composer
+    chown ${UID} /var/.composer
 EOF
-
-ENTRYPOINT ["entrypoint.sh"]
-CMD ["bash", "-l"]
+ENV COMPOSER_CACHE_DIR=/var/.composer
 
 FROM redis:alpine AS redis-source
 
@@ -39,14 +34,6 @@ COPY --from=redis-source /usr/local/bin/redis-cli /usr/local/bin/redis-cli
 
 # extensions for debug and tests
 RUN install-php-extensions pcov xdebug
-
-# composer
-COPY --from=composer:latest --link /usr/bin/composer /usr/bin/composer
-RUN <<EOF
-    mkdir /var/.composer
-    chown developer /var/.composer
-EOF
-ENV COMPOSER_CACHE_DIR=/var/.composer
 
 USER $UID
 WORKDIR $WORKDIR

@@ -39,6 +39,12 @@ Do not commit credentials or populated local environment files. Keep secrets in 
 - Before delegating PHP test writing, check which test frameworks are installed in the project. If only PHPUnit is installed, use `test_phpunit_writer`. If only Testo is installed, use the Testo template that matches the workflow below. If both are installed or neither is installed, ask the user which framework to use before delegating.
 - When using Testo, prefer TDD for new features. Start with `test_testo_writer_tdd` to write and verify a failing test for the agreed behavior. Delegate implementation to `php_engineer` and rerun the same test afterward. Use `test_testo_writer` when adding tests to existing behavior outside TDD.
 
+## Fleet Orchestrator Pause
+
+- Pause the fleet when the orchestrator or any worker receives a usage notice showing 15% or less remaining in the current five-hour limit. Stop dispatching assignments and starting new checks.
+- Ask active workers to save their current changes and report what is complete, verified, or pending before ending their turns. Once they have finished, clean up their Herdr terminals. Preserve their worktrees, branches, local commits, and any uncommitted changes for resumption.
+- Save a checkpoint under `.codex/status/` with the worktree paths, relevant commit IDs, verification results, open blockers, and the next steps. Report the checkpoint path and outstanding work to the user and the parent terminal, if named.
+
 ## Branch and Worktree Cleanup
 
 - After a pull request is merged, verify that its changes are in the target branch. Remove the worktrees and local and remote branches you created for that work. Preserve any unmerged changes and workspaces used for other tasks.

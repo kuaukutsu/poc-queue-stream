@@ -1,4 +1,4 @@
-.PHONY: psalm phpstan phpcs phpcbf rector
+.PHONY: psalm phpstan phpcs phpcbf phpfix rector
 
 ##@ REVIEW TOOLS
 
@@ -32,13 +32,13 @@ phpcheck: ## php cs fixer: dry-run
 		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
 		./vendor/bin/php-cs-fixer fix --dry-run --diff
 
-
 rector: ## rector
 	$(DOCKER_RUN) \
 		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
 		./vendor/bin/rector
 
-review: # review: code snifferphp + psalm + phpstan
-	- make phpcs
-	- make psalm
-	- make phpstan
+review: # review: PHP CS Fixer + PHP CodeSniffer + Psalm + PHPStan
+	$(MAKE) phpfix
+	- $(MAKE) phpcs
+	- $(MAKE) psalm
+	- $(MAKE) phpstan
