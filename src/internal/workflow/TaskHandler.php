@@ -108,7 +108,7 @@ final readonly class TaskHandler
             );
         }
 
-        if ($failure === null || $this->tryCatch($message, $failure)) {
+        if (!$failure instanceof Throwable || $this->tryCatch($message, $failure)) {
             return true;
         }
 
