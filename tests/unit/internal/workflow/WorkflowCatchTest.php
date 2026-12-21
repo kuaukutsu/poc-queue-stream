@@ -47,44 +47,75 @@ final class WorkflowCatchTest
 {
     private const string IDENTITY = '101-0';
 
-    public function mapsDlqReasons(): void
+    public function writesInvalidPayloadToDeadLetterQueue(): void
     {
         $payload = Payload::fromTask(new QueueTask(QueueHandlerStub::class));
-        $invalidPayload = new WorkflowException('Bad payload');
-        $taskTimeout = new CancelledException();
+        $failure = new WorkflowException('Bad payload');
+        $link = new ScriptedRedisLink([0, '201-0']);
+
+        $subscriber = $this->handleFailure($link, $payload, $failure);
+
+        $this->assertMessageError($subscriber, Event::MessageCorruptedError, $payload, $failure, 1);
+        Assert::same(array_column($link->calls(), 0), ['COPY', 'XADD']);
+        $events = $this->writeEvents($subscriber);
+        Assert::count($events, 1);
+        Assert::same($events[0]->reason->value, 'invalid_payload');
+        Assert::same($events[0]->outcome->value, 'written');
+        $this->assertSafeWriteEvent($events[0], $payload, $failure->getMessage());
+    }
+
+    public function writesTimeoutToDeadLetterQueue(): void
+    {
+        $payload = Payload::fromTask(new QueueTask(QueueHandlerStub::class));
+        $failure = new CancelledException();
+        $link = new ScriptedRedisLink([0, '201-0']);
+
+        $subscriber = $this->handleFailure($link, $payload, $failure);
+
+        $this->assertMessageError($subscriber, Event::MessageTimeoutCancellation, $payload, $failure, 1);
+        Assert::same(array_column($link->calls(), 0), ['COPY', 'XADD']);
+        $events = $this->writeEvents($subscriber);
+        Assert::count($events, 1);
+        Assert::same($events[0]->reason->value, 'timeout');
+        Assert::same($events[0]->outcome->value, 'written');
+        $this->assertSafeWriteEvent($events[0], $payload, $failure->getMessage());
+    }
+
+    public function writesExhaustedAttemptsToDeadLetterQueue(): void
+    {
+        $payload = Payload::fromTask(new QueueTask(QueueHandlerStub::class));
         $failure = new RuntimeException('Handler failed for this task');
-        $exhaustedLink = new ScriptedRedisLink([[[self::IDENTITY, 'worker', 50, 3]], 1, 1, '201-0', 1, 1]);
+        $link = new ScriptedRedisLink([[[self::IDENTITY, 'worker', 50, 3]], 1, 1, '201-0', 1, 1]);
 
-        $invalid = $this->handleFailure(new ScriptedRedisLink([0, '201-0']), $payload, $invalidPayload);
-        $timeout = $this->handleFailure(new ScriptedRedisLink([0, '201-0']), $payload, $taskTimeout);
-        $exhausted = $this->handleFailure($exhaustedLink, $payload, $failure);
-        $handlerError = $this->handleFailure(
-            new ScriptedRedisLink([0, '201-0']),
-            $payload,
-            $failure,
-            maxExceededAttempts: 0,
-        );
+        $subscriber = $this->handleFailure($link, $payload, $failure);
 
-        $this->assertMessageError($invalid, Event::MessageCorruptedError, $payload, $invalidPayload, 1);
-        $this->assertMessageError($timeout, Event::MessageTimeoutCancellation, $payload, $taskTimeout, 1);
-        $this->assertMessageError($exhausted, Event::MessageHandleError, $payload, $failure, 3);
-        $this->assertMessageError($handlerError, Event::MessageHandleError, $payload, $failure, 1);
-        $calls = $exhaustedLink->calls();
+        $this->assertMessageError($subscriber, Event::MessageHandleError, $payload, $failure, 3);
+        $calls = $link->calls();
         Assert::same(array_column($calls, 0), ['XPENDING', 'COPY', 'expire', 'XADD', 'XACK', 'del']);
         Assert::same($calls[4][1], ['queue:high', 'workers', self::IDENTITY]);
         Assert::same($calls[5][1], [$calls[1][1][0]]);
-        $results = [
-            $this->writeEvents($invalid),
-            $this->writeEvents($timeout),
-            $this->writeEvents($exhausted),
-            $this->writeEvents($handlerError),
-        ];
-        $reasons = array_map(
-            static fn(MessageDLQWrittenEvent $event): string => $event->reason->value,
-            array_merge(...$results),
-        );
-        Assert::same($reasons, ['invalid_payload', 'timeout', 'attempts_exhausted', 'handler_error']);
-        Assert::same(array_map(count(...), $results), [1, 1, 1, 1]);
+        $events = $this->writeEvents($subscriber);
+        Assert::count($events, 1);
+        Assert::same($events[0]->reason->value, 'attempts_exhausted');
+        Assert::same($events[0]->outcome->value, 'written');
+        $this->assertSafeWriteEvent($events[0], $payload, $failure->getMessage());
+    }
+
+    public function writesHandlerErrorToDeadLetterQueueWhenRetriesAreDisabled(): void
+    {
+        $payload = Payload::fromTask(new QueueTask(QueueHandlerStub::class));
+        $failure = new RuntimeException('Handler failed for this task');
+        $link = new ScriptedRedisLink([0, '201-0']);
+
+        $subscriber = $this->handleFailure($link, $payload, $failure, maxExceededAttempts: 0);
+
+        $this->assertMessageError($subscriber, Event::MessageHandleError, $payload, $failure, 1);
+        Assert::same(array_column($link->calls(), 0), ['COPY', 'XADD']);
+        $events = $this->writeEvents($subscriber);
+        Assert::count($events, 1);
+        Assert::same($events[0]->reason->value, 'handler_error');
+        Assert::same($events[0]->outcome->value, 'written');
+        $this->assertSafeWriteEvent($events[0], $payload, $failure->getMessage());
     }
 
     #[DataSet([2, 2, 3], 'one delivery before the retry limit')]
@@ -173,46 +204,62 @@ final class WorkflowCatchTest
         $this->assertDlqEntry($calls[2][1], $reason, $copiedUuid, $payload->target);
     }
 
-    public function recordsOneWriteResult(): void
+    public function recordsSuccessfulDeadLetterWrite(): void
+    {
+        $payload = Payload::fromTask(new QueueTask(QueueHandlerStub::class));
+        $handlerFailureMessage = 'Handler failed for this task';
+        $failure = new RuntimeException($handlerFailureMessage);
+        $link = new ScriptedRedisLink([0, '201-0']);
+
+        $subscriber = $this->handleFailure($link, $payload, $failure, maxExceededAttempts: 0);
+
+        $calls = $link->calls();
+        Assert::same(array_column($calls, 0), ['COPY', 'XADD']);
+        $this->assertDlqEntry($calls[1][1], $handlerFailureMessage, $payload->uuid, $payload->target);
+        $events = $this->writeEvents($subscriber);
+        Assert::count($events, 1);
+        Assert::same($events[0]->outcome->value, 'written');
+        $this->assertSafeWriteEvent($events[0], $payload, $handlerFailureMessage);
+        $this->assertMessageError($subscriber, Event::MessageHandleError, $payload, $failure, 1);
+        Assert::same($this->eventsNamed($subscriber, Event::RuntimeException), []);
+    }
+
+    public function recordsMissingDeadLetterIdentityAsError(): void
+    {
+        $payload = Payload::fromTask(new QueueTask(QueueHandlerStub::class));
+        $handlerFailureMessage = 'Handler failed for this task';
+        $failure = new RuntimeException($handlerFailureMessage);
+        $link = new ScriptedRedisLink([1, 1, null]);
+
+        $subscriber = $this->handleFailure($link, $payload, $failure, maxExceededAttempts: 0);
+
+        Assert::same(array_column($link->calls(), 0), ['COPY', 'expire', 'XADD']);
+        $events = $this->writeEvents($subscriber);
+        Assert::count($events, 1);
+        Assert::same($events[0]->outcome->value, 'error');
+        $this->assertSafeWriteEvent($events[0], $payload, $handlerFailureMessage);
+        $this->assertMessageError($subscriber, Event::MessageHandleError, $payload, $failure, 1);
+        Assert::same($this->eventsNamed($subscriber, Event::RuntimeException), []);
+    }
+
+    public function recordsDeadLetterWriteExceptionAsError(): void
     {
         $payload = Payload::fromTask(new QueueTask(QueueHandlerStub::class));
         $handlerFailureMessage = 'Handler failed for this task';
         $writeFailureMessage = 'XADD rejected';
         $failure = new RuntimeException($handlerFailureMessage);
         $writeFailure = new RuntimeException($writeFailureMessage);
-        $withId = new ScriptedRedisLink([0, '201-0']);
-        $withoutId = new ScriptedRedisLink([1, 1, null]);
-        $throwing = new ScriptedRedisLink([1, 1, $writeFailure]);
+        $link = new ScriptedRedisLink([1, 1, $writeFailure]);
 
-        $written = $this->handleFailure($withId, $payload, $failure, maxExceededAttempts: 0);
-        $missingId = $this->handleFailure($withoutId, $payload, $failure, maxExceededAttempts: 0);
-        $writeError = $this->handleFailure($throwing, $payload, $failure, maxExceededAttempts: 0);
+        $subscriber = $this->handleFailure($link, $payload, $failure, maxExceededAttempts: 0);
 
-        $calls = $withId->calls();
-        Assert::same(array_column($calls, 0), ['COPY', 'XADD']);
-        $this->assertDlqEntry($calls[1][1], $handlerFailureMessage, $payload->uuid, $payload->target);
-        Assert::same(array_column($withoutId->calls(), 0), ['COPY', 'expire', 'XADD']);
-        Assert::same(array_column($throwing->calls(), 0), ['COPY', 'expire', 'XADD']);
-        $this->assertRuntimeException($writeError, $writeFailure);
-        $results = [$this->writeEvents($written), $this->writeEvents($missingId), $this->writeEvents($writeError)];
-        $events = array_merge(...$results);
-        $outcomes = array_map(
-            static fn(MessageDLQWrittenEvent $event): string => $event->outcome->value,
-            $events,
-        );
-        Assert::same($outcomes, ['written', 'error', 'error']);
-        Assert::same(array_map(count(...), $results), [1, 1, 1]);
-        foreach ($events as $event) {
-            Assert::same([$event->routingKey, $event->groupName], ['high', 'workers']);
-            $message = $event->getMessage();
-            Assert::notSame(trim($message), '');
-            Assert::string($message)
-                ->notContains(self::IDENTITY)
-                ->notContains($payload->uuid)
-                ->notContains($payload->target)
-                ->notContains($handlerFailureMessage)
-                ->notContains($writeFailureMessage);
-        }
+        Assert::same(array_column($link->calls(), 0), ['COPY', 'expire', 'XADD']);
+        $this->assertRuntimeException($subscriber, $writeFailure);
+        $events = $this->writeEvents($subscriber);
+        Assert::count($events, 1);
+        Assert::same($events[0]->outcome->value, 'error');
+        $this->assertSafeWriteEvent($events[0], $payload, $handlerFailureMessage, $writeFailureMessage);
+        $this->assertMessageError($subscriber, Event::MessageHandleError, $payload, $failure, 1);
     }
 
     public function recordsOneErrorWhenPayloadCopyThrows(): void
@@ -339,5 +386,29 @@ final class WorkflowCatchTest
         Assert::count($events, 1);
         Assert::instanceOf($events[0], SystemExceptionEvent::class);
         Assert::same($events[0]->exception, $exception);
+    }
+
+    /**
+     * @param non-empty-string|null $writeFailureMessage
+     */
+    private function assertSafeWriteEvent(
+        MessageDLQWrittenEvent $event,
+        Payload $payload,
+        string $handlerFailureMessage,
+        ?string $writeFailureMessage = null,
+    ): void {
+        Assert::same([$event->routingKey, $event->groupName], ['high', 'workers']);
+        $message = $event->getMessage();
+        Assert::notSame(trim($message), '');
+        $safeMessage = Assert::string($message)
+            ->notContains(self::IDENTITY)
+            ->notContains($payload->uuid)
+            ->notContains($payload->target);
+        if ($handlerFailureMessage !== '') {
+            $safeMessage->notContains($handlerFailureMessage);
+        }
+        if ($writeFailureMessage !== null) {
+            Assert::string($message)->notContains($writeFailureMessage);
+        }
     }
 }

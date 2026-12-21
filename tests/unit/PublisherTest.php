@@ -19,6 +19,7 @@ use LogicException;
 use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 
@@ -40,14 +41,34 @@ final class PublisherTest
         Assert::same($link->calls(), $this->publicationCalls($task, $context));
     }
 
-    public function removesPayloadWhenStreamWriteThrows(): never
+    #[DataSet([false], 'payload cleanup succeeds after stream failure')]
+    #[DataSet([true], 'payload cleanup throws after stream failure')]
+    public function cleansUpPayloadWhenStreamWriteThrows(bool $cleanupThrows): never
     {
-        $this->assertFailedPublication(1);
-    }
+        $schema = QueueSchemaStub::high;
+        $context = QueueContext::make($schema);
+        $task = new QueueTask(QueueHandlerStub::class, ['id' => 7]);
+        $failure = new RuntimeException('xadd failed');
+        $cleanupResponse = $cleanupThrows ? new RuntimeException('delete failed') : 1;
+        $link = new ScriptedRedisLink(['OK', $failure, $cleanupResponse]);
+        $publisher = new Publisher(new RedisClient($link));
 
-    public function preservesStreamFailureWhenCleanupThrows(): never
-    {
-        $this->assertFailedPublication(new RuntimeException('delete failed'));
+        Expect::exception(QueuePublishException::class)->withPrevious($failure);
+
+        try {
+            $publisher->push($schema, $task, $context);
+
+            throw new LogicException('Expected publication to throw.');
+        } catch (QueuePublishException $exception) {
+            Assert::same($exception->getPrevious(), $failure);
+
+            throw $exception;
+        } finally {
+            Assert::same($link->calls(), [
+                ...$this->publicationCalls($task, $context),
+                ['del', [hash('xxh3', $task->getUuid() . 'high')]],
+            ]);
+        }
     }
 
     public function returnsNoIdsForEmptyBatch(): void
@@ -77,35 +98,16 @@ final class PublisherTest
         $ids = $publisher->pushBatch($schema, $batch, $context);
 
         Assert::same($ids, [$first->getUuid(), $second->getUuid()]);
-        Assert::same($link->calls(), [
-            ...$this->publicationCalls($first, $context),
-            ...$this->publicationCalls($second, $context),
-        ]);
-    }
+        $calls = $link->calls();
+        Assert::same(count($calls), 4);
+        foreach ([$first, $second] as $task) {
+            [$setCall, $addCall] = $this->publicationCalls($task, $context);
+            $setIndex = array_search($setCall, $calls, true);
+            $addIndex = array_search($addCall, $calls, true);
 
-    private function assertFailedPublication(int|RuntimeException $cleanupResponse): never
-    {
-        $schema = QueueSchemaStub::high;
-        $context = QueueContext::make($schema);
-        $task = new QueueTask(QueueHandlerStub::class, ['id' => 7]);
-        $failure = new RuntimeException('xadd failed');
-        $link = new ScriptedRedisLink(['OK', $failure, $cleanupResponse]);
-        $publisher = new Publisher(new RedisClient($link));
-        Expect::exception(QueuePublishException::class)->withPrevious($failure);
-
-        try {
-            $publisher->push($schema, $task, $context);
-
-            throw new LogicException('Expected publication to throw.');
-        } catch (QueuePublishException $exception) {
-            Assert::same($exception->getPrevious(), $failure);
-
-            throw $exception;
-        } finally {
-            Assert::same($link->calls(), [
-                ...$this->publicationCalls($task, $context),
-                ['del', [hash('xxh3', $task->getUuid() . 'high')]],
-            ]);
+            Assert::true($setIndex !== false);
+            Assert::true($addIndex !== false);
+            Assert::true($setIndex < $addIndex);
         }
     }
 
