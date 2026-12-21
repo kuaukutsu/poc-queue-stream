@@ -4,7 +4,6 @@
 
 - `kuaukutsu/poc-queue-stream` is a PHP 8.3+ library for publishing and consuming tasks through Redis Streams. It supports Redis and Valkey and uses `amphp/redis` and `kuaukutsu/queue-core`.
 - Start with `src/Builder.php`, `src/Publisher.php`, and `src/Consumer.php` for the library entry points. Stream operations and consumer workflows live in `src/internal/`.
-- Consult the push and consume sections of `README.md` when changing payload storage, acknowledgements, retries, or dead-letter handling.
 
 ## Documentation
 
@@ -13,9 +12,8 @@
 
 ## Development and Verification
 
-- Install development dependencies with `composer install`. Run `composer check` for PHP_CodeSniffer, Psalm, and PHPStan. CI runs those checks on PHP 8.3 and 8.4.
-- PHPUnit 10 is the declared test framework. `tests/simulation/` contains runnable queue examples, and `tests/stub/` contains their fixtures. Run new PHPUnit test files with `vendor/bin/phpunit <path>`.
-- Queue simulations and PHPBench benchmarks use the Redis and Valkey services in `docker-compose.yml`. See `README.md` and `make help` for the available commands.
+- Install dependencies with `composer install`. Consult [.agents/hooks/guide.md](../.agents/hooks/guide.md) for queue changes, Testo, static analysis and service checks, including when hooks are disabled.
+- Optional Git, sh and jq hooks summarize the current checkout and suggest relevant guide entries. Review the scripts and enable them via `/hooks`. Run `sh .agents/hooks/test.sh` after changes. Suggestions never certify that checks passed.
 
 ## Security & Configuration
 
