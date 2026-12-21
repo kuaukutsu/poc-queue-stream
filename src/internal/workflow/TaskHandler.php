@@ -29,10 +29,12 @@ final readonly class TaskHandler
 {
     /**
      * @param ?Closure(?string, Throwable):void $catch
+     * @param list<class-string> $allowedPayloadClasses
      */
     public function __construct(
         private HandlerInterface $handler,
         private ?Closure $catch,
+        private array $allowedPayloadClasses = [],
     ) {
     }
 
@@ -68,7 +70,10 @@ final readonly class TaskHandler
                 $failure = new WorkflowException("[$payload->uuid] The payload message must not be empty.");
             } else {
                 try {
-                    $queueMessage = QueueMessage::makeFromMessage($message);
+                    $queueMessage = QueueMessage::makeFromMessage(
+                        $message,
+                        allowedClasses: $this->allowedPayloadClasses,
+                    );
                 } catch (Throwable $failure) {
                     $outcome = AttemptOutcome::InvalidPayload;
                 }

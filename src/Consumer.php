@@ -33,6 +33,7 @@ final class Consumer implements ConsumerInterface
 
     /**
      * @param ?Closure(?string, Throwable):void $catch
+     * @param list<class-string> $allowedPayloadClasses
      */
     public function __construct(
         private readonly RedisClient $redis,
@@ -40,8 +41,9 @@ final class Consumer implements ConsumerInterface
         private readonly EventDispatcher $eventDispatcher,
         HandlerInterface $handler,
         ?Closure $catch = null,
+        private readonly array $allowedPayloadClasses = [],
     ) {
-        $this->handler = new TaskHandler($handler, $catch);
+        $this->handler = new TaskHandler($handler, $catch, allowedPayloadClasses: $this->allowedPayloadClasses);
     }
 
     #[Override]
@@ -64,7 +66,7 @@ final class Consumer implements ConsumerInterface
             (new WorkflowMain($this->handler, $stream))(...),
             $this->ctx,
             new WorkflowClaim($this->handler, $stream),
-            new WorkflowCatch($stream),
+            new WorkflowCatch($stream, allowedPayloadClasses: $this->allowedPayloadClasses),
         );
     }
 

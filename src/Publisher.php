@@ -32,13 +32,14 @@ final readonly class Publisher implements PublisherInterface
     #[Override]
     public function push(SchemaInterface $schema, QueueTask $task, ?QueueContext $context = null): string
     {
-        $string = new RedisString($this->redis, $schema);
-        $stream = new RedisPublish($this->redis, $schema);
-
-        $string->set(
-            $task->getUuid(),
-            QueueMessage::makeMessage($task, $context ?? QueueContext::make($schema)),
-        );
+        try {
+            $message = QueueMessage::makeMessage($task, $context ?? QueueContext::make($schema));
+            $string = new RedisString($this->redis, $schema);
+            $stream = new RedisPublish($this->redis, $schema);
+            $string->set($task->getUuid(), $message);
+        } catch (Throwable $exception) {
+            throw new QueuePublishException($schema, $exception);
+        }
 
         try {
             $stream->add(Payload::fromTask($task)->toArray());

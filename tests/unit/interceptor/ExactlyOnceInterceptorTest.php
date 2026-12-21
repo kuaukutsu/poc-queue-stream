@@ -79,7 +79,7 @@ final class ExactlyOnceInterceptorTest
             }
 
             #[Override]
-            public function withInterceptors(InterceptorInterface ...$interceptors): self
+            public function withInterceptors(InterceptorInterface|string ...$interceptors): self
             {
                 return $this;
             }
