@@ -4,3 +4,8 @@
 !backup.sh
 !restore.sh
 !secrets.enc.env
+!hooks/
+hooks/*
+!hooks/context.sh
+!hooks/guide.md
+!hooks/test.sh
