@@ -29,10 +29,12 @@ final readonly class WorkflowCatch
 {
     /**
      * @param non-negative-int $maxExceededAttempts
+     * @param list<class-string> $allowedPayloadClasses
      */
     public function __construct(
         private RedisConsume $stream,
         private int $maxExceededAttempts = 3,
+        private array $allowedPayloadClasses = [],
     ) {
     }
 
@@ -156,7 +158,7 @@ final readonly class WorkflowCatch
         }
 
         try {
-            $queueMessage = QueueMessage::makeFromMessage($message);
+            $queueMessage = QueueMessage::makeFromMessage($message, allowedClasses: $this->allowedPayloadClasses);
             $ctx->setData(
                 $payload->uuid,
                 QueueMessage::makeMessage(

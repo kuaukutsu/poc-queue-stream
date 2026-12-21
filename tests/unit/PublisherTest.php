@@ -6,6 +6,7 @@ namespace kuaukutsu\poc\queue\stream\tests\unit;
 
 use Amp\Redis\RedisClient;
 use ArrayIterator;
+use Exception;
 use Generator;
 use kuaukutsu\poc\queue\stream\Publisher;
 use kuaukutsu\poc\queue\stream\tests\stub\QueueHandlerStub;
@@ -39,6 +40,51 @@ final class PublisherTest
 
         Assert::same($uuid, $task->getUuid());
         Assert::same($link->calls(), $this->publicationCalls($task, $context));
+    }
+
+    public function wrapsSerializationFailureWithoutCallingRedis(): never
+    {
+        $schema = QueueSchemaStub::high;
+        $context = QueueContext::make($schema)->withExternal(['handler' => static function (): void {
+        }]);
+        $task = new QueueTask(QueueHandlerStub::class, ['id' => 7]);
+        $link = new ScriptedRedisLink([]);
+        $publisher = new Publisher(new RedisClient($link));
+
+        Expect::exception(QueuePublishException::class)->withPrevious(Exception::class);
+
+        try {
+            $publisher->push($schema, $task, $context);
+
+            throw new LogicException('Expected publication to throw.');
+        } finally {
+            Assert::same($link->calls(), []);
+        }
+    }
+
+    public function wrapsPayloadWriteFailureWithoutAddingStreamEntry(): never
+    {
+        $schema = QueueSchemaStub::high;
+        $context = QueueContext::make($schema);
+        $task = new QueueTask(QueueHandlerStub::class, ['id' => 7]);
+        $failure = new RuntimeException('set failed');
+        $link = new ScriptedRedisLink([$failure]);
+        $publisher = new Publisher(new RedisClient($link));
+
+        Expect::exception(QueuePublishException::class)->withPrevious($failure);
+
+        try {
+            $publisher->push($schema, $task, $context);
+
+            throw new LogicException('Expected publication to throw.');
+        } catch (QueuePublishException $exception) {
+            Assert::same($exception->getPrevious(), $failure);
+
+            throw $exception;
+        } finally {
+            [$setCall] = $this->publicationCalls($task, $context);
+            Assert::same($link->calls(), [$setCall]);
+        }
     }
 
     #[DataSet([false], 'payload cleanup succeeds after stream failure')]

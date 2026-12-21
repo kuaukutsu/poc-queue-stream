@@ -135,7 +135,7 @@ final class WorkflowClaimTest
         );
         $handler = new class implements HandlerInterface {
             #[Override]
-            public function withInterceptors(InterceptorInterface ...$interceptors): self
+            public function withInterceptors(InterceptorInterface|string ...$interceptors): self
             {
                 return $this;
             }

@@ -10,6 +10,7 @@ use Amp\DeferredCancellation;
 use Amp\Redis\Connection\RedisLink;
 use Amp\Redis\Protocol\RedisResponse;
 use Amp\Redis\RedisClient;
+use DateTimeImmutable;
 use kuaukutsu\poc\queue\stream\event\Event;
 use kuaukutsu\poc\queue\stream\event\EventDispatcher;
 use kuaukutsu\poc\queue\stream\event\EventInterface;
@@ -136,6 +137,35 @@ final class WorkflowCatchTest
 
         $this->assertMessageError($subscriber, Event::MessageHandleError, $payload, $failure, $currentAttempt);
         $this->assertRetryPersisted($link, $payload, $nextAttempt);
+        Assert::same($this->writeEvents($subscriber), []);
+    }
+
+    public function preservesNestedAllowedPayloadValuesWhenRetrying(): void
+    {
+        $arguments = ['options' => [
+            'scheduledAt' => new DateTimeImmutable('2026-12-21T09:30:00+00:00'),
+            'queue' => QueueSchemaStub::low,
+        ]];
+        $task = new QueueTask(QueueHandlerStub::class, $arguments);
+        $payload = Payload::fromTask($task);
+        $allowedClasses = [DateTimeImmutable::class, QueueSchemaStub::class];
+        $link = new ScriptedRedisLink([
+            [[self::IDENTITY, 'worker', 50, 1]],
+            QueueMessage::makeMessage($task, QueueContext::make(QueueSchemaStub::high)),
+            'OK',
+        ]);
+
+        $subscriber = $this->handleFailure(
+            $link,
+            $payload,
+            new RuntimeException(),
+            allowedPayloadClasses: $allowedClasses,
+        );
+
+        $retry = $this->assertRetryPersisted($link, $payload, 2, $allowedClasses);
+        Assert::same($retry->task->getUuid(), $task->getUuid());
+        Assert::equals($retry->task->arguments, $arguments);
+        Assert::same($this->eventsNamed($subscriber, Event::RuntimeException), []);
         Assert::same($this->writeEvents($subscriber), []);
     }
 
@@ -279,6 +309,7 @@ final class WorkflowCatchTest
 
     /**
      * @param non-negative-int $maxExceededAttempts
+     * @param list<class-string> $allowedPayloadClasses
      */
     private function handleFailure(
         RedisLink $link,
@@ -286,6 +317,7 @@ final class WorkflowCatchTest
         Throwable $failure,
         int $maxExceededAttempts = 3,
         ?Cancellation $cancellation = null,
+        array $allowedPayloadClasses = [],
     ): RecordingSubscriber {
         $subscriber = new RecordingSubscriber(...Event::cases());
         $client = new RedisClient($link);
@@ -300,7 +332,7 @@ final class WorkflowCatchTest
             $options->groupName,
             $cancellation,
         );
-        $workflow = new WorkflowCatch($stream, $maxExceededAttempts);
+        $workflow = new WorkflowCatch($stream, $maxExceededAttempts, $allowedPayloadClasses);
 
         $workflow($context, self::IDENTITY, $payload, $failure);
         EventLoop::run();
@@ -308,8 +340,15 @@ final class WorkflowCatchTest
         return $subscriber;
     }
 
-    private function assertRetryPersisted(ScriptedRedisLink $link, Payload $payload, int $nextAttempt): void
-    {
+    /**
+     * @param list<class-string> $allowedPayloadClasses
+     */
+    private function assertRetryPersisted(
+        ScriptedRedisLink $link,
+        Payload $payload,
+        int $nextAttempt,
+        array $allowedPayloadClasses = [],
+    ): QueueMessage {
         $calls = $link->calls();
         $key = $this->payloadKey($payload->uuid);
         Assert::same(array_column($calls, 0), ['XPENDING', 'get', 'set']);
@@ -318,7 +357,10 @@ final class WorkflowCatchTest
         Assert::same($calls[2][1][0], $key);
         $serialized = $calls[2][1][1];
         Assert::string($serialized);
-        Assert::same(QueueMessage::makeFromMessage($serialized)->context->attempt, $nextAttempt);
+        $message = QueueMessage::makeFromMessage($serialized, $allowedPayloadClasses);
+        Assert::same($message->context->attempt, $nextAttempt);
+
+        return $message;
     }
 
     /**

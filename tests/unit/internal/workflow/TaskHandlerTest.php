@@ -9,6 +9,7 @@ use Amp\DeferredFuture;
 use Amp\Redis\Connection\RedisLink;
 use Amp\Redis\RedisClient;
 use Closure;
+use DateTimeImmutable;
 use InvalidArgumentException;
 use kuaukutsu\poc\queue\stream\event\AttemptOutcome;
 use kuaukutsu\poc\queue\stream\event\CallbackEvent;
@@ -360,6 +361,67 @@ final class TaskHandlerTest
         Assert::same(array_column($link->calls(), 0), ['get']);
     }
 
+    public function handlesNestedPayloadWithAllowedClassAndEnum(): void
+    {
+        $arguments = ['options' => [
+            'scheduledAt' => new DateTimeImmutable('2026-12-21T09:30:00+00:00'),
+            'queue' => QueueSchemaStub::low,
+        ]];
+        $task = new QueueTask(QueueHandlerStub::class, $arguments);
+        $message = QueueMessage::makeMessage($task, QueueContext::make(QueueSchemaStub::high));
+        $subscriber = $this->attemptSubscriber();
+        $context = $this->context(new ScriptedRedisLink([$message]), $subscriber);
+        $handled = [];
+        $handler = new TaskHandler(
+            self::handler(static function (QueueMessage $message) use (&$handled): void {
+                $handled[] = $message->task->arguments;
+            }),
+            null,
+            [DateTimeImmutable::class, QueueSchemaStub::class],
+        );
+        $catch = static function (): void {
+        };
+
+        $ack = $handler->run($context, '1000-0', Payload::fromTask($task), $catch, false);
+        EventLoop::run();
+
+        Assert::true($ack);
+        Assert::same($this->finishedAttempt($subscriber)->outcome, AttemptOutcome::Returned);
+        Assert::equals($handled, [$arguments]);
+    }
+
+    #[DataSet([new DateTimeImmutable('2026-12-21T09:30:00+00:00')], 'unlisted class')]
+    #[DataSet([QueueSchemaStub::low], 'unlisted enum')]
+    public function rejectsNestedPayloadClassesByDefault(object $value): void
+    {
+        $task = new QueueTask(QueueHandlerStub::class, ['options' => ['value' => $value]]);
+        $message = QueueMessage::makeMessage($task, QueueContext::make(QueueSchemaStub::high));
+        $subscriber = $this->attemptSubscriber();
+        $context = $this->context(new ScriptedRedisLink([$message]), $subscriber);
+        $handled = false;
+        $handler = new TaskHandler(self::handler(static function () use (&$handled): void {
+            $handled = true;
+        }), null);
+        $routed = [];
+        $catch = static function (
+            Context $context,
+            string $id,
+            Payload $payload,
+            Throwable $error,
+        ) use (&$routed): void {
+            $routed[] = $error;
+        };
+
+        $ack = $handler->run($context, '1000-0', Payload::fromTask($task), $catch, false);
+        EventLoop::run();
+
+        Assert::true($ack);
+        Assert::false($handled);
+        Assert::same($this->finishedAttempt($subscriber)->outcome, AttemptOutcome::InvalidPayload);
+        Assert::count($routed, 1);
+        Assert::instanceOf($routed[0], WorkflowException::class);
+    }
+
     public function wrapsCorruptedPayloadFailureAsPrevious(): void
     {
         $task = new QueueTask(QueueHandlerStub::class);
@@ -596,7 +658,7 @@ final class TaskHandlerTest
             }
 
             #[Override]
-            public function withInterceptors(InterceptorInterface ...$interceptors): self
+            public function withInterceptors(InterceptorInterface|string ...$interceptors): self
             {
                 return $this;
             }
