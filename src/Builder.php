@@ -85,6 +85,7 @@ final class Builder implements BuilderInterface
      *
      * @param list<class-string> $allowedPayloadClasses
      */
+    #[Override]
     public function withAllowedPayloadClasses(array $allowedPayloadClasses): self
     {
         $clone = clone $this;

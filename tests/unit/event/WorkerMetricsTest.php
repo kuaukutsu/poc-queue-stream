@@ -85,7 +85,7 @@ final class WorkerMetricsTest
 
     private function handler(?Closure $callback = null): HandlerInterface
     {
-        return new class ($callback) implements HandlerInterface {
+        return new readonly class ($callback) implements HandlerInterface {
             public function __construct(private ?Closure $callback)
             {
             }
@@ -400,6 +400,9 @@ final class WorkerMetricsTest
     private function throwingSubscriber(): EventSubscriberInterface
     {
         return new readonly class implements EventSubscriberInterface {
+            /**
+             * @return array<string, Closure>
+             */
             #[Override]
             public function subscriptions(): array
             {

@@ -43,11 +43,11 @@ final class ScriptedRedisLink implements RedisLink
             throw $response;
         }
 
-        return new class ($response) implements RedisResponse {
+        return new readonly class ($response) implements RedisResponse {
             /**
              * @param int|string|list<mixed>|null $value
              */
-            public function __construct(private readonly int|string|array|null $value)
+            public function __construct(private int|string|array|null $value)
             {
             }
 
