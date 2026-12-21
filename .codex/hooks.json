@@ -10,17 +10,6 @@
           }
         ]
       }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel) && sh \"$root/.agents/hooks/context.sh\"",
-            "timeout": 5
-          }
-        ]
-      }
     ]
   }
 }

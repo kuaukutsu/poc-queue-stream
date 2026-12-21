@@ -10,11 +10,6 @@
 - Keep feature specs and implementation plans local under `.codex/`. Use `.codex/superpowers/specs/` and `.codex/superpowers/plans/` for Superpowers documents. These are working documents for implementation. After release, the code is the source of truth for feature behavior.
 - Record lasting decisions and principles in ADRs, PDRs, or DDRs. Store these records in the tracked `docs/` directory.
 
-## Development and Verification
-
-- Install dependencies with `composer install`. Consult [.agents/hooks/guide.md](../.agents/hooks/guide.md) for queue changes, Testo, static analysis and service checks, including when hooks are disabled.
-- Optional Git, sh and jq hooks summarize the current checkout and suggest relevant guide entries. Review the scripts and enable them via `/hooks`. Run `sh .agents/hooks/test.sh` after changes. Suggestions never certify that checks passed.
-
 ## Security & Configuration
 
 Do not commit credentials or populated local environment files. Keep secrets in the documented local env files and provide only placeholder values in examples. Avoid weakening VPN checks or exposing credentials in image build output.
