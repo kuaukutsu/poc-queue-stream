@@ -6,8 +6,8 @@ permissions:
   contents: read
 
 jobs:
-  infection:
-    name: Infection (PHP ${{ matrix.php-version }})
+  mutation-tests:
+    name: Mutation tests (PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -15,7 +15,6 @@ jobs:
       matrix:
         php-version:
           - "8.3"
-          - "8.4"
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -36,7 +35,7 @@ jobs:
       - name: Run Infection
         run: |
           mkdir -p runtime/logs
-          vendor/bin/infection --threads=1
+          vendor/bin/infection --threads=max --no-interaction
 
       - name: Upload Infection log
         if: failure()

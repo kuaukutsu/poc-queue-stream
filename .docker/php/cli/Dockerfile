@@ -28,14 +28,12 @@ ENV COMPOSER_CACHE_DIR=/var/.composer
 
 FROM build AS app_worker
 
-RUN install-php-extensions igbinary
-
 USER $UID
 WORKDIR $WORKDIR
 
 FROM build AS app_devel
 
-RUN install-php-extensions igbinary xdebug
+RUN install-php-extensions xdebug
 
 USER $UID
 WORKDIR $WORKDIR

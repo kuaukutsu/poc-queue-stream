@@ -1,10 +1,13 @@
 name: Code check
 
-on: [ pull_request ]
+on:
+  pull_request:
+  push:
+    branches: [ main ]
 
 jobs:
   analysis:
-    name: static code analysis
+    name: Static code analysis (PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -12,6 +15,7 @@ jobs:
         php-version:
           - "8.3"
           - "8.4"
+          - "8.5"
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -22,6 +26,9 @@ jobs:
           php-version: ${{ matrix.php-version }}
           extensions: redis, pcntl
           coverage: none
+        env:
+          fail-fast: true
+          COMPOSER_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install composer dependencies
         uses: ramsey/composer-install@v4
@@ -29,11 +36,14 @@ jobs:
           dependency-versions: "highest"
           composer-options: --optimize-autoloader
 
+      - name: PHP CS Fixer
+        run: vendor/bin/php-cs-fixer fix --diff
+
       - name: PHP CodeSniffer
         run: vendor/bin/phpcs
 
       - name: Psalm
-        run: vendor/bin/psalm --php-version=${{ matrix.php-version }} --stats --show-info --no-diff --no-cache
+        run: vendor/bin/psalm --php-version=${{ matrix.php-version }} --stats --no-cache --output-format=github
 
       - name: PHPStan
-        run: vendor/bin/phpstan analyse
+        run: vendor/bin/phpstan analyse --error-format=github
