@@ -68,20 +68,7 @@ consumer: ## consumer --schema=high
 
 ## Benchmark
 
-bench: ## bench
-	$(DOCKER_COMPOSE) run --rm -u $(USER) -w / \
-		-e XDEBUG_MODE=off \
-		cli ./vendor/bin/phpbench run ./benchmark --report=aggregate --config=/benchmark/phpbench.json
-
-bench-redis: ## bench
-	$(DOCKER_COMPOSE) run --rm -u $(USER) -w / \
-		-e XDEBUG_MODE=off \
-		cli ./vendor/bin/phpbench run ./benchmark --report=aggregate --group=redis --config=/benchmark/phpbench.json
-
-bench-valkey: ## bench
-	$(DOCKER_COMPOSE) run --rm -u $(USER) -w / \
-		-e XDEBUG_MODE=off \
-		cli ./vendor/bin/phpbench run ./benchmark --report=aggregate --group=valkey --config=/benchmark/phpbench.json
+-include benchmark/bench.mk
 
 ## private
 
@@ -89,13 +76,19 @@ _image_remove:
 	docker image rm -f \
 		queue_stream-cli \
 		queue_stream-redis \
-		queue_stream-valkey
+		queue_stream-valkey \
+		queue_stream-r_worker \
+		queue_stream-v_worker
 
 _container_remove:
 	docker rm -f \
 		queue_stream_redis \
 		queue_stream_inside \
-		queue_stream_valkey
+		queue_stream_valkey \
+		queue_stream-r_worker-1 \
+		queue_stream-r_worker-2 \
+        queue_stream-v_worker-1 \
+        queue_stream-v_worker-2
 
 _volume_remove:
 	docker volume rm -f \

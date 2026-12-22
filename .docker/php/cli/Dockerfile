@@ -31,7 +31,7 @@ FROM build AS app_worker
 USER $UID
 WORKDIR $WORKDIR
 
-FROM build AS app_devel
+FROM build AS devel
 
 RUN install-php-extensions xdebug
 
