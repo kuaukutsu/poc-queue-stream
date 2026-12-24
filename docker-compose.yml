@@ -7,16 +7,16 @@ x-default-logging: &default-logging
 x-service-volume: &service-volume
   - type: bind
     source: ./src
-    target: /src
+    target: /app/src
   - type: bind
     source: ./benchmark
-    target: /benchmark
+    target: /app/benchmark
   - type: bind
     source: ./tests
-    target: /tests
+    target: /app/tests
   - type: bind
     source: ./vendor
-    target: /vendor
+    target: /app/vendor
 
 name: queue_stream
 services:
@@ -28,7 +28,7 @@ services:
       target: devel
       args:
         UID: ${USER:-1} # ID:1 daemon, support: linux, mac
-        WORKDIR: "/src"
+        WORKDIR: "/app/src"
     command: ["sh"]
     env_file:
       - .docker/base.env
@@ -42,7 +42,7 @@ services:
       target: app_worker
       args:
         UID: ${USER:-1} # ID:1 daemon, support: linux, mac
-        WORKDIR: "/tests/simulation"
+        WORKDIR: "/app/tests/simulation"
     deploy:
       mode: replicated
       replicas: 2
@@ -69,7 +69,7 @@ services:
       target: app_worker
       args:
         UID: ${USER:-1} # ID:1 daemon, support: linux, mac
-        WORKDIR: "/tests/simulation"
+        WORKDIR: "/app/tests/simulation"
     deploy:
       mode: replicated
       replicas: 2
@@ -175,3 +175,7 @@ configs:
 volumes:
   vredis:
   vvalkey:
+
+networks:
+  default:
+    name: poc-queue-stream-local-net
