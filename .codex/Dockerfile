@@ -18,7 +18,6 @@ RUN <<EOF
 EOF
 
 # composer
-COPY --from=composer:latest --link /usr/bin/composer /usr/bin/composer
 RUN <<EOF
     mkdir /var/.composer
     chown ${UID} /var/.composer
@@ -33,14 +32,17 @@ FROM build AS agent
 COPY --from=redis-source /usr/local/bin/redis-cli /usr/local/bin/redis-cli
 
 # extensions for debug and tests
-RUN install-php-extensions pcov xdebug
+RUN install-php-extensions pcov
 
 USER $UID
 WORKDIR $WORKDIR
 
+# PATH
+ENV HOME=/home/developer
+ENV PATH="/home/developer/.local/bin:${PATH}"
+
 # herdr
 RUN curl -fsSL https://releases.herdr.dev/app/install.sh | sh
-ENV PATH="/home/developer/.local/bin:${PATH}"
 
 RUN <<EOF
   git config --global user.name "Dmitriy Krivopalov"

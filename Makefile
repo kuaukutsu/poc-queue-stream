@@ -31,6 +31,8 @@ help: ## Display this help screen
 #-include .claude/herdr.mk
 -include .codex/Makefile
 -include .codex/herdr.mk
+-include .perplexity/Makefile
+-include .perplexity/herdr.mk
 
 ## Serve
 
@@ -39,6 +41,9 @@ up: ## Run server
 
 stop: ## Stop server
 	$(DOCKER_COMPOSE) --profile serve stop
+
+ps: ## ps
+	$(DOCKER_COMPOSE) ps
 
 restart: ## Restart server
 	$(DOCKER_COMPOSE) --profile serve restart
@@ -51,19 +56,19 @@ build: ## Build cli, redis, valkey
 	- $(DOCKER_COMPOSE) build redis
 	- $(DOCKER_COMPOSE) build valkey
 
-remove: down _image_remove _container_remove _volume_remove
+remove: down _image_remove _container_remove _volume_remove _network_remove
 
 ## Application
 
 app: ## shell
-	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /tests/simulation cli
+	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /app/tests/simulation cli
 
 publisher: ## publisher --schema=high
-	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /tests/simulation cli \
+	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /app/tests/simulation cli \
 		php publisher.php --schema=high
 
 consumer: ## consumer --schema=high
-	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /tests/simulation cli \
+	$(DOCKER_COMPOSE) run --rm -u $(USER) -w /app/tests/simulation cli \
 		php worker.php --schema=high
 
 ## Benchmark
@@ -94,3 +99,6 @@ _volume_remove:
 	docker volume rm -f \
 		queue_stream_vredis \
 		queue_stream_vvalkey
+
+_network_remove:
+	docker network rm -f poc-queue-stream-local-net
